@@ -2,7 +2,7 @@
 
 Download songs from YouTube / YouTube Music as MP3 files **with album covers**, sorted into one
 folder per artist (or any category you like), from a simple CSV list. Comes with a Windows app
-and a command-line tool.
+and a command-line tool. Website: <https://phyoeblitz.github.io/music-downloader/>
 
 ![Music Downloader window](docs/screenshot.png)
 
