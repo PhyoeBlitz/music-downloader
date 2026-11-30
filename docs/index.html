@@ -3,14 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Music Downloader: MP3s with album covers from a CSV list</title>
-<meta name="description" content="Free, open-source Windows app that downloads songs from YouTube Music as MP3 files with album covers, sorted into one folder per artist, from a simple CSV list.">
-<meta property="og:title" content="Music Downloader">
-<meta property="og:description" content="MP3s with album covers, one folder per artist, from a simple CSV list. Free and open source for Windows.">
+<title>Music Downloader: YouTube Music to MP3 with Album Art (Free, Windows)</title>
+<meta name="description" content="Free, open-source Windows app that downloads songs from YouTube Music as MP3 files with album covers embedded, sorted into one folder per artist, from a simple CSV list. Works with Apple Music and iTunes.">
+<meta name="author" content="PhyoeBlitz">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://phyoeblitz.github.io/music-downloader/">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
+
+<!-- Social sharing (Facebook, LinkedIn, Discord, Slack, Telegram, X …) -->
 <meta property="og:type" content="website">
-<meta property="og:image" content="screenshot.png">
+<meta property="og:site_name" content="Music Downloader">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://phyoeblitz.github.io/music-downloader/">
+<meta property="og:title" content="Music Downloader: YouTube Music to MP3 with album art">
+<meta property="og:description" content="MP3s with album covers, one folder per artist, from a simple CSV list. Free and open source for Windows.">
+<meta property="og:image" content="https://phyoeblitz.github.io/music-downloader/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Music Downloader: your playlist as MP3s with album art. Screenshot of the app window.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Music Downloader: YouTube Music to MP3 with album art">
+<meta name="twitter:description" content="MP3s with album covers, one folder per artist, from a simple CSV list. Free and open source for Windows.">
+<meta name="twitter:image" content="https://phyoeblitz.github.io/music-downloader/og-image.png">
+
+<!-- Icons and browser theme -->
 <meta name="color-scheme" content="dark light">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%237c5cff' d='M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.36L9 7.7z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0d0e14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f7fb" media="(prefers-color-scheme: light)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<!-- Structured data for search engines -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Music Downloader",
+  "description": "Downloads songs from YouTube Music as MP3 files with album covers embedded, sorted into one folder per artist, from a simple CSV list.",
+  "url": "https://phyoeblitz.github.io/music-downloader/",
+  "downloadUrl": "https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip",
+  "installUrl": "https://github.com/PhyoeBlitz/music-downloader/releases/latest",
+  "image": "https://phyoeblitz.github.io/music-downloader/og-image.png",
+  "screenshot": "https://phyoeblitz.github.io/music-downloader/screenshot.png",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "PhyoeBlitz", "url": "https://github.com/PhyoeBlitz" },
+  "sameAs": ["https://github.com/PhyoeBlitz/music-downloader"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Windows says “Windows protected your PC”. What should I do?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The app isn't code-signed, so Windows warns about every new download. Click More info, then Run anyway. To avoid the warning, unblock the zip before extracting: right-click it, choose Properties and tick Unblock, or run Unblock-File .\\MusicDownloader-windows.zip in PowerShell." } },
+    { "@type": "Question", "name": "It says “Could not find ffmpeg”.",
+      "acceptedAnswer": { "@type": "Answer", "text": "Run winget install Gyan.FFmpeg and restart the app, or put ffmpeg.exe and ffprobe.exe next to the exes." } },
+    { "@type": "Question", "name": "Will the covers show in Apple Music on my iPhone?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Covers are embedded in a format Apple Music and iTunes read. For songs downloaded earlier without covers, use Existing files, then Add album covers (or --add-artwork), then import them again." } },
+    { "@type": "Question", "name": "Does Music Downloader collect any data?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. It only connects to YouTube / YouTube Music to download the songs in your list. If you use YouTube sign-in, your cookies are sent only to YouTube." } }
+  ]
+}
+</script>
 <style>
   :root {
     --bg: #0d0e14;
@@ -201,14 +260,18 @@
   footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
   footer p { margin: 0; max-width: 46em; }
   footer a { color: var(--text); }
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 20; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; }
+  .skip:focus { top: 12px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 </style>
 </head>
 <body>
 
-<nav>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#">
+    <a class="brand" href="./" aria-label="Music Downloader home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5c9a"/></linearGradient></defs><path fill="url(#g)" d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.36L9 7.7z"/></svg>
       Music Downloader
     </a>
@@ -221,6 +284,8 @@
     </div>
   </div>
 </nav>
+
+<main id="main">
 
 <header class="hero">
   <div class="wrap hero-grid">
@@ -240,7 +305,7 @@
       </div>
       <p class="meta">Windows 10/11 · app + command line · MIT license</p>
     </div>
-    <img class="shot" src="screenshot.png" width="820" height="640" alt="The Music Downloader window: song list and output folder pickers, options, Download and Stop buttons, and a log of downloaded songs.">
+    <img class="shot" src="screenshot.png" width="820" height="640" fetchpriority="high" alt="The Music Downloader window: song list and output folder pickers, options, Download and Stop buttons, and a log of downloaded songs.">
   </div>
 </header>
 
@@ -402,6 +467,8 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
     </details>
   </div>
 </section>
+
+</main>
 
 <footer>
   <div class="wrap">
