@@ -145,6 +145,12 @@ This tool is for downloading content you have the right to download. Downloading
 violate YouTube's Terms of Service, and sharing downloaded music may infringe copyright. You are
 responsible for how you use it.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately as described in
+[SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE). Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org).

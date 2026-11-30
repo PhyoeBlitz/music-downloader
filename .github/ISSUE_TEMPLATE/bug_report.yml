@@ -1,0 +1,90 @@
+name: Bug report
+description: Something doesn't work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Before you start:
+        - Make sure you're on the [latest release](https://github.com/PhyoeBlitz/music-downloader/releases/latest). Many download errors are fixed by a newer yt-dlp.
+        - Search [existing issues](https://github.com/PhyoeBlitz/music-downloader/issues?q=is%3Aissue) first.
+        - **Security problem?** Don't open an issue, see [SECURITY.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/SECURITY.md).
+
+        > ⚠️ **Never paste cookies** (`cookies.txt` contents) or account details. Replace private folder names with something like `C:\Users\me\...`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+      placeholder: Songs download, but the album cover doesn't show in Apple Music.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the CSV rows (a few are enough), the settings you chose or the full command you ran.
+      placeholder: |
+        1. CSV row: Duality,Slipknot,https://music.youtube.com/watch?v=B2lmOei7qfk
+        2. Ran: MusicDownloader.exe --csv songs.csv --no-numbering
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log output
+      description: Copy the text from the app's log box or the terminal. It's formatted automatically.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you use (e.g. v1.0.1). For an exe, right-click it → Properties → Details → Product version.
+      placeholder: v1.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Zip from GitHub releases
+        - winget
+        - Running from source (Python)
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: App or command line?
+      options:
+        - App (MusicDownloaderGUI)
+        - Command line (MusicDownloader)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: signin
+    attributes:
+      label: YouTube sign-in
+      options:
+        - None
+        - From browser
+        - cookies.txt
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I'm using the latest release.
+          required: true
+        - label: FFmpeg is installed (or `ffmpeg.exe` / `ffprobe.exe` are next to the exe).
+        - label: I removed cookies and private information from everything above.
+          required: true

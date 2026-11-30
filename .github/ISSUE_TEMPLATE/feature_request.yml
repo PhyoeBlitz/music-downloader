@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest an idea or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea! Please check [existing issues](https://github.com/PhyoeBlitz/music-downloader/issues?q=is%3Aissue) first, in case someone already suggested it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you're trying to do and what gets in the way today.
+      placeholder: I want to download a whole YouTube Music playlist without writing every song into a CSV.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Your idea
+      description: How could it work? A new option, a button, a different default...
+      placeholder: A --playlist URL option that fills the CSV for me.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+      description: Other ways to solve it, or how you work around it now.
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Where should it go?
+      options:
+        - App (GUI)
+        - Command line
+        - Both
+        - Not sure
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to help build this (see [CONTRIBUTING.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/CONTRIBUTING.md)).
