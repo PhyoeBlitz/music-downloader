@@ -1,101 +1,80 @@
 #!/usr/bin/env python3
 """
-Download songs from YouTube/YouTube Music into per-category folders
-(or a single folder if no category column is present), based on a CSV
-file with columns: no, name, category, link
+Download songs from YouTube / YouTube Music into per-category folders, as MP3
+or M4A with album covers, from a CSV list:
 
-CSV format expected (header row required):
     name,category,link
     Song Title,Chill,https://music.youtube.com/watch?v=xxxx
     Another Song,Chill,https://music.youtube.com/watch?v=yyyy
     Workout Track,Workout,https://music.youtube.com/watch?v=zzzz
 
-- The saved filename is prefixed with a running number, e.g.
-  01_Song Title.mp3 — zero-padded to 2 digits for correct sorting.
-  This number is generated automatically per category,
-  based on the order rows appear in the CSV.
-  Each category restarts its own count at 1, so the first
-  "Workout" row is 01_... even if it's the 3rd row overall in the
-  file. Sort your CSV rows into the order you want (e.g. by BPM)
-  before running the script — that row order becomes the numbering.
-- "name" is the song title used to build the filename. If a row has
-  no name, the video's own title is used instead (with no number
-  prefix).
-- "link" can also contain multiple URLs in one cell, separated by
-  a comma, semicolon, or newline — the script will split them. Only
-  the first URL in a multi-URL cell gets the numbered/name-based
-  filename; the rest fall back to the video's own title.
-- Column names are matched case-insensitively, with some flexibility:
-  "name" also matches "song name", "title", or "曲名"; "link" also
-  matches "links", "url", or "リンク"; "category" also matches
-  "カテゴリ".
-- "category" is optional. If the CSV has no category column at all,
-  every song is saved directly into <output_dir>/ with no subfolder.
-  If the column exists but a particular row's value is blank, that
-  row still falls back to an "Uncategorized" subfolder.
-- Each song is saved as MP3 (192kbps) into: <output_dir>/<category>/
-  (or directly into <output_dir>/ if there's no category column).
-- Every downloaded song also gets a global, zero-padded search code (e.g.
-  0001, 0002, ...) that is unique across the whole CSV, regardless of
-  category — unlike the per-category sort number above, this one never
-  resets. It's appended at the END of the filename, e.g.
-  01_Song Title_0007.mp3, so it never disturbs the category sort-number
-  at the front. It's assigned per downloaded file, so even the 2nd+ URL
-  in a multi-URL cell (which has no CSV name) still gets a code appended
-  to its filename. The same code is also written into the MP3's
-  "Comment" metadata tag, so a song can be found by its code either by
-  filename or from inside a media player/library.
-- Already-downloaded files (by URL, recorded in out_dir/.downloaded.txt)
-  are skipped on re-run. A song is only ever recorded after it fully
-  succeeds (download + mp3 conversion + metadata), so a failed or
-  partial attempt is always retried on the next run.
-- Downloads run in parallel using a thread pool (--workers, default 2).
-  Rows are interleaved round-robin across categories before download
-  starts (A,B,C,D,A,B,C,D,...) so categories start together rather than
-  one finishing before the next begins, but this is just ordering —
-  songs within the same category (or sharing a single output folder,
-  if there's no category column) also download fully in parallel with
-  each other. Only the brief already-downloaded check/record around
-  each song is serialized per output folder, not the download itself.
-  Each download also waits a short random delay before starting, to
-  avoid bursts of simultaneous requests that can trigger YouTube
-  rate-limiting or a bot-detection challenge —
-  keep --workers conservative rather than maximizing it.
+- "name" is the title used for the file name (blank = the video's own title).
+  By default files are numbered: 01_Song Title_0007.mp3. The first number
+  restarts per category and follows the row order, so sort the CSV the way you
+  want the songs ordered. The last number (the "search code") is unique across
+  the whole CSV and is also written to the file's Comment tag.
+  --no-numbering saves plain "Song Title.mp3" instead.
+- "category" (optional) is the folder: <out>/<category>/. Without the column,
+  everything goes straight into <out>/. A blank value goes to "Uncategorized".
+- "link" may hold several URLs separated by , ; or a newline. Only the first
+  one gets the CSV name; the rest use the video title.
+- Column names are matched case-insensitively, with aliases: "song name",
+  "title" or "曲名" for name; "links", "url" or "リンク" for link; "カテゴリ"
+  for category.
+- Finished songs are recorded per folder in .downloaded.txt and skipped on the
+  next run. A song is recorded only after it fully succeeds, so failed or
+  interrupted songs are retried by simply running the same list again.
+  Failures of the last run are listed in <out>/failed.csv with the reason.
+- Each run is also logged to <out>/music-downloader.log (--no-log to turn off).
+- Songs download in parallel (--workers, default 2), interleaved across
+  categories, with short random pauses to stay under YouTube's rate limits.
 
-Requirements:
-    pip install yt-dlp
-    ffmpeg must be installed and on PATH (for audio extraction)
-      - macOS: brew install ffmpeg
-      - Windows: choco install ffmpeg  (or download from ffmpeg.org)
-      - Linux: sudo apt install ffmpeg
+Other modes (no downloading):
+    --from-playlist URL   create or extend the CSV from a playlist/album
+    --rename plain|numbered, --add-artwork   fix files that already exist
+    --check-update, --version
 
-Usage:
-    python download_music.py --csv songs.csv --out downloads --workers 4
+Requirements: pip install -r requirements.txt, and FFmpeg (ffmpeg + ffprobe)
+on PATH or next to the program.
 """
 
 import argparse
 import concurrent.futures
 import contextlib
 import csv
+import datetime
 import glob
+import json
 import os
 import random
 import re
 import shutil
 import subprocess
-import tempfile
-import urllib.request
 import sys
+import tempfile
 import threading
 import time
+import urllib.request
 from itertools import zip_longest
 from pathlib import Path
+from typing import NamedTuple, Optional
 
 try:
     import yt_dlp
 except ImportError:
-    sys.exit("Missing dependency. Install it with:  pip install yt-dlp")
+    sys.exit("Missing dependency. Install it with:  pip install -r requirements.txt")
 
+__version__ = "2.0.0"
+REPO = "PhyoeBlitz/music-downloader"
+WEBSITE = "https://phyoeblitz.github.io/music-downloader/"
+FORMATS = ("mp3", "m4a")
+LOG_NAME = "music-downloader.log"
+FAILED_NAME = "failed.csv"
+
+
+# --------------------------------------------------------------------------
+# Paths and external tools
+# --------------------------------------------------------------------------
 
 def app_dir() -> Path:
     """Folder of the .exe when packaged with PyInstaller, else of this script."""
@@ -128,8 +107,17 @@ def resolve_js_runtime(choice: str):
     return None
 
 
-# Set when the user presses Ctrl+C. Worker threads check it so queued songs
-# don't start and in-progress downloads abort at their next progress update.
+# Hide the console window ffmpeg/ffprobe would otherwise flash up when
+# running from the windowed (GUI) exe.
+_NO_WINDOW = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+
+
+# --------------------------------------------------------------------------
+# Stopping
+# --------------------------------------------------------------------------
+
+# Set on Ctrl+C or by the GUI's Stop button. Worker threads check it so queued
+# songs don't start and running downloads abort at their next progress update.
 STOP = threading.Event()
 
 
@@ -142,101 +130,239 @@ def _abort_if_stopped(_status):
         raise Cancelled("stopped by user")
 
 
+# --------------------------------------------------------------------------
+# Version and updates
+# --------------------------------------------------------------------------
+
+def parse_version(text: str) -> tuple:
+    """'v2.1.0' -> (2, 1, 0). Non-numeric parts are ignored."""
+    nums = re.findall(r"\d+", text or "")
+    return tuple(int(n) for n in nums[:4]) or (0,)
+
+
+def latest_release(timeout: float = 8):
+    """Return (version, url) of the newest GitHub release."""
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{REPO}/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": f"music-downloader/{__version__}"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.load(resp)
+    return data["tag_name"].lstrip("v"), data["html_url"]
+
+
+def check_for_update(timeout: float = 8):
+    """Return (version, url) if a newer release exists, else None. Raises on network errors."""
+    version, url = latest_release(timeout)
+    if parse_version(version) > parse_version(__version__):
+        return version, url
+    return None
+
+
+# --------------------------------------------------------------------------
+# CSV
+# --------------------------------------------------------------------------
+
+class Row(NamedTuple):
+    category: str          # folder name ("" = no category column)
+    url: str
+    final_name: Optional[str]  # file name without extension, or None = use the video title
+    code: str              # global search code, e.g. "0007"
+    title: Optional[str]   # the CSV name without numbering (for tags)
+    track: int             # position within the category, starting at 1
+
+
 def sanitize_folder_name(name: str) -> str:
     """Make a string safe to use as a folder name across OSes."""
-    name = name.strip()
-    name = re.sub(r'[<>:"/\\|?*]', "_", name)
+    name = re.sub(r'[<>:"/\\|?*]', "_", (name or "").strip())
     return name or "Uncategorized"
+
+
+def sanitize_filename(name: str) -> str:
+    """Make a string safe to use as a filename across OSes."""
+    return re.sub(r'[<>:"/\\|?*]', "_", (name or "").strip())
 
 
 def split_links(cell: str):
     """Split a CSV cell that may contain multiple URLs."""
     if not cell:
         return []
-    parts = re.split(r"[,\;\n]+", cell)
-    return [p.strip() for p in parts if p.strip()]
+    return [p.strip() for p in re.split(r"[,;\n]+", cell) if p.strip()]
 
 
-def sanitize_filename(name: str) -> str:
-    """Make a string safe to use as a filename across OSes."""
-    name = name.strip()
-    name = re.sub(r'[<>:"/\\|?*]', "_", name)
-    return name
+def detect_columns(fieldnames):
+    """Map our column roles to the CSV's actual header names (case-insensitive, with aliases)."""
+    field_map = {fn.strip().lower(): fn for fn in fieldnames if fn}
+
+    def pick(*names):
+        return next((field_map[n] for n in names if n in field_map), None)
+
+    return {
+        "name": pick("song name", "name", "title", "曲名"),
+        "category": pick("category", "カテゴリ"),
+        "link": pick("links", "link", "url", "リンク"),
+    }
 
 
 def read_csv_rows(csv_path: Path, numbering: bool = True):
-    """Yield (category, url, song_name_or_None, global_code) tuples, tolerant of column naming."""
+    """Yield a Row for every link in the CSV, tolerant of column naming."""
     with open(csv_path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if not reader.fieldnames:
             sys.exit("CSV appears to be empty or has no header row.")
-
-        # Match columns case-insensitively. Also accepts Japanese header names
-        # (e.g. exported from a BGM selection tracker) as aliases.
-        field_map = {fn.strip().lower(): fn for fn in reader.fieldnames}
-        cat_field = field_map.get("category") or field_map.get("カテゴリ")
-        link_field = (
-            field_map.get("links") or field_map.get("link") or field_map.get("url")
-            or field_map.get("リンク")
-        )
-        name_field = (
-            field_map.get("song name") or field_map.get("name") or field_map.get("title")
-            or field_map.get("曲名")
-        )
-
-        if not link_field:
-            sys.exit(
-                f"Could not find a 'Link(s)' column. "
-                f"Found columns: {reader.fieldnames}"
-            )
+        cols = detect_columns(reader.fieldnames)
+        if not cols["link"]:
+            sys.exit(f"Could not find a 'link' column. Found columns: {reader.fieldnames}")
 
         category_counters = {}
         global_counter = 0
         for row in reader:
-            # Category is optional. If the column doesn't exist in the CSV at
-            # all, every row gets category "" and main() puts everything
-            # directly in --out with no per-category subfolder. If the column
-            # exists but this row's value is blank, it still falls back to an
-            # "Uncategorized" subfolder, same as before.
-            category = sanitize_folder_name(row.get(cat_field, "")) if cat_field else ""
-            counter =  category_counters.get(category, 0) + 1
-            category_counters[category] = counter
-            number = str(counter).zfill(2)  # zero-pad to 2 digits, for sort order within the category
-            song_name_without_number = row.get(name_field, "").strip() if name_field else ""
-            if numbering and song_name_without_number:
-                song_name = f"{number}_{song_name_without_number}"
+            category = sanitize_folder_name(row.get(cols["category"]) or "") if cols["category"] else ""
+            track = category_counters.get(category, 0) + 1
+            category_counters[category] = track
+            title = (row.get(cols["name"]) or "").strip() if cols["name"] else ""
+            if numbering and title:
+                song_name = f"{str(track).zfill(2)}_{title}"
             else:
                 # No CSV name: stays empty so the video's own title is used
                 # (otherwise numbering alone would give a bare "01_0003.mp3").
-                song_name = song_name_without_number
-            urls = split_links(row.get(link_field, ""))
-            for url in urls:
-                # global_counter is unique per downloaded file (not per row), so
-                # every song gets its own searchable code regardless of whether
-                # it has a CSV name.
+                song_name = title
+            urls = split_links(row.get(cols["link"]) or "")
+            for index, url in enumerate(urls):
+                # Unique per file (not per row), so every song gets its own code.
                 global_counter += 1
-                global_code = str(global_counter).zfill(4)  # e.g. 0001, 0002, ...
-
-                # If there's one URL for this row, the CSV name applies directly.
-                # If a cell had multiple URLs, only the first gets the exact name
-                # (to avoid duplicate filenames); the rest fall back to the video title.
-                if song_name and urls.index(url) == 0:
-                    parts = (song_name, global_code) if numbering else (song_name,)
-                    final_name = sanitize_filename("_".join(parts))
+                code = str(global_counter).zfill(4)
+                # Only the first URL of a cell gets the CSV name (avoids duplicate names).
+                if song_name and index == 0:
+                    final_name = sanitize_filename(f"{song_name}_{code}" if numbering else song_name)
+                    yield Row(category, url, final_name, code, title, track)
                 else:
-                    final_name = None
-                yield category, url, final_name, global_code
+                    yield Row(category, url, None, code, None, track)
+
+
+def video_id(url: str):
+    """Extract the 11-character YouTube video id from a watch / youtu.be / shorts URL."""
+    m = re.search(r"(?:[?&]v=|youtu\.be/|/shorts/)([\w-]{11})", url or "")
+    return m.group(1) if m else None
+
+
+# --------------------------------------------------------------------------
+# Logging
+# --------------------------------------------------------------------------
+
+_PROGRESS_LINE = re.compile(r"^\[download\]\s+\d+(\.\d+)?%")
+
+
+class Tee:
+    """Write everything to the original stream and a log file. Live progress
+    lines (ending in '\\r', or yt-dlp's '[download]  42.0%' updates) go to the
+    stream only, so the log stays readable."""
+
+    encoding = "utf-8"
+
+    def __init__(self, stream, log_file):
+        self.stream = stream
+        self.log_file = log_file
+        self.buf = ""
+        self.lock = threading.Lock()
+
+    def write(self, s):
+        if not s:
+            return 0
+        if self.stream is not None:
+            self.stream.write(s)
+        with self.lock:
+            self.buf += s
+            while True:
+                m = re.search(r"[\r\n]", self.buf)
+                if not m:
+                    break
+                piece, sep = self.buf[: m.start()], m.group()
+                self.buf = self.buf[m.end():]
+                if sep == "\n" and not _PROGRESS_LINE.match(piece.strip()):
+                    self.log_file.write(piece + "\n")
+                    self.log_file.flush()
+        return len(s)
+
+    def flush(self):
+        if self.stream is not None:
+            self.stream.flush()
+
+    def isatty(self):
+        return bool(self.stream is not None and getattr(self.stream, "isatty", lambda: False)())
+
+
+@contextlib.contextmanager
+def log_to_file(path: Optional[Path], header: str):
+    """Copy stdout/stderr into the log file at `path` (appending) while the block runs."""
+    if path is None:
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        f.write(f"\n===== {stamp}  Music Downloader {__version__}  {header} =====\n")
+        old_out, old_err = sys.stdout, sys.stderr
+        sys.stdout = Tee(old_out, f)
+        sys.stderr = Tee(old_err, f)
+        try:
+            yield
+        finally:
+            sys.stdout, sys.stderr = old_out, old_err
+
+
+# --------------------------------------------------------------------------
+# Downloading
+# --------------------------------------------------------------------------
+
+def error_hint(message: str) -> str:
+    """A short, practical hint for common YouTube errors ('' if none)."""
+    m = (message or "").lower()
+    if "confirm your age" in m or "age-restricted" in m or "inappropriate for some users" in m:
+        return "age-restricted: use YouTube sign-in (--cookies-from-browser BROWSER)"
+    if "not a bot" in m or "429" in m or "too many requests" in m:
+        return "YouTube is rate-limiting: wait a while, use fewer workers, or sign in"
+    if re.search(r"video (is )?unavailable|private video|has been removed|does not exist", m):
+        return "the video is no longer available: replace the link"
+    if "ffmpeg" in m or "ffprobe" in m:
+        return "FFmpeg problem: reinstall FFmpeg"
+    return ""
+
+
+def song_tags(row: Row, csv_tags: bool, artist_from_category: bool) -> dict:
+    """Extra metadata tags to write, based on the CSV row."""
+    tags = {}
+    if csv_tags:
+        if row.title:
+            tags["title"] = row.title
+        tags["track"] = str(row.track)
+    if artist_from_category and row.category:
+        tags["artist"] = row.category
+        tags["album_artist"] = row.category
+    return tags
+
+
+def archive_contains(archive_path: Path, url: str) -> bool:
+    return archive_path.exists() and url in archive_path.read_text(encoding="utf-8").splitlines()
 
 
 def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: str = "192",
-                   song_name: str = None, js_runtimes: dict = None, lock: threading.Lock = None,
-                   global_code: str = None, numbering: bool = True, cookie_opts: dict = None,
-                   artwork: bool = True):
+                  song_name: str = None, js_runtimes: dict = None, lock: threading.Lock = None,
+                  global_code: str = None, numbering: bool = True, cookie_opts: dict = None,
+                  artwork: bool = True, tags: dict = None) -> str:
+    """Download one song. Returns 'downloaded', or 'skipped' if it was already done."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Use the CSV-provided name when given, otherwise fall back to the video's own
-    # title. Either way, the global search code is appended so every downloaded
-    # file (custom-named or not) can be found by its code.
+    # Track finished songs ourselves (by URL) instead of yt-dlp's download_archive:
+    # yt-dlp's version holds a lock for the whole download, which would serialize
+    # every song in a folder. Here the lock only guards the tiny text file, and a
+    # song is recorded only after download + conversion + tagging all succeeded.
+    # Checked first, so re-running a mostly finished list doesn't wait at all.
+    archive_path = out_dir / ".downloaded.txt"
+    with (lock or contextlib.nullcontext()):
+        if archive_contains(archive_path, url):
+            return "skipped"
+
     if song_name:
         outtmpl = str(out_dir / f"{song_name}.%(ext)s")
     elif numbering:
@@ -244,94 +370,68 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
     else:
         outtmpl = str(out_dir / "%(title)s [%(id)s].%(ext)s")
 
+    if audio_format == "m4a":
+        # Prefer YouTube's own AAC stream: it's saved as-is, without re-encoding.
+        fmt = "bestaudio[ext=m4a]/bestaudio/best[acodec!=none]"
+    else:
+        # Falls back to a combined video+audio format when the audio-only stream
+        # is blocked (e.g. HTTP 403 on some YouTube Music "video" entries); the
+        # video is discarded by FFmpegExtractAudio anyway.
+        fmt = "bestaudio/best[acodec!=none]"
+
     ydl_opts = {
-        # Falls through to a combined video+audio format if the audio-only
-        # stream is unavailable or blocked (e.g. HTTP 403 on some YouTube
-        # Music "Video"-type entries). FFmpegExtractAudio below always
-        # converts whatever gets downloaded to mp3 and discards the video,
-        # so this doesn't change the output — just adds a fallback so the
-        # download doesn't fail outright when the audio-only path is blocked.
-        "format": "bestaudio/best[acodec!=none]",
+        "format": fmt,
         "outtmpl": outtmpl,
         "ffmpeg_location": tool_path("ffmpeg"),
         "postprocessors": [
-            {
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": audio_format,
-                "preferredquality": quality,
-            },
-            {"key": "FFmpegMetadata"},  # embeds title/artist tags where available
+            {"key": "FFmpegExtractAudio", "preferredcodec": audio_format, "preferredquality": quality},
+            {"key": "FFmpegMetadata"},  # title/artist/album tags from YouTube
         ],
         "noplaylist": True,
         "quiet": False,
         "no_warnings": False,
-        # False so a failed URL raises an exception instead of being silently
-        # swallowed. main() already keeps the batch going past any one song's
-        # failure; this just makes sure that failure is actually visible, and
-        # that a failed song never gets marked as downloaded below.
+        # Raise on failure so it's reported and the song is never marked done.
         "ignoreerrors": False,
-        "sleep_interval_requests": 1,  # avoid hammering YouTube
+        "sleep_interval_requests": 1,
         "sleep_interval": 1,
         "max_sleep_interval": 5,
     }
-
     if js_runtimes:
-        # Only set when a runtime was found: yt-dlp rejects js_runtimes=None.
-        ydl_opts["js_runtimes"] = js_runtimes
-
+        ydl_opts["js_runtimes"] = js_runtimes  # yt-dlp rejects js_runtimes=None
     if cookie_opts:
-        # Cookies from a signed-in YouTube session, needed for age-restricted
-        # songs and to get past "Sign in to confirm you're not a bot".
         ydl_opts.update(cookie_opts)
-
     if global_code:
-        # Embed the same search code into the MP3's "Comment" tag, so the song
-        # is findable by code from inside a media player/library too, not just
-        # by filename.
+        # The search code also goes into the Comment tag, so it can be found in a player.
         ydl_opts["postprocessor_args"] = {"ffmpeg": ["-metadata", f"comment={global_code}"]}
 
-    # Stagger request start times across worker threads so YouTube doesn't see
-    # a burst of simultaneous connections (which can trigger rate-limiting or
-    # a bot-detection challenge).
+    # Stagger start times across workers so YouTube doesn't see a burst of requests.
     time.sleep(random.uniform(1.5, 4.0))
     if STOP.is_set():
         raise Cancelled("stopped by user")
-    # Lets Ctrl+C abort a download that is already running.
     ydl_opts["progress_hooks"] = [_abort_if_stopped]
-
-    # Track already-downloaded songs ourselves (by URL) instead of using
-    # yt-dlp's own "download_archive" option. yt-dlp's version wraps the
-    # whole download+conversion in whatever lock protects the file, which
-    # would serialize every song sharing an output folder. Here, the lock
-    # only guards the brief moments we actually touch this tiny text file --
-    # the slow part (download + ffmpeg conversion) runs fully unlocked, so
-    # multiple songs genuinely download in parallel even when they share one
-    # output folder. We only record success AFTER ydl.download() returns
-    # without raising (i.e. download AND postprocessing both succeeded), so a
-    # failed or partial song is never wrongly marked done.
-    archive_path = out_dir / ".downloaded.txt"
-    with (lock or contextlib.nullcontext()):
-        already_downloaded = archive_path.exists() and url in archive_path.read_text(encoding="utf-8").splitlines()
-    if already_downloaded:
-        return
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
 
-    if artwork and info:
+    if info and (artwork or tags):
         downloads = info.get("requested_downloads") or []
         final_path = downloads[0].get("filepath") if downloads else None
         if final_path and Path(final_path).exists():
             try:
-                embed_artwork(Path(final_path), info)
+                finalize_file(Path(final_path), info if artwork else None, tags)
             except Exception as e:
-                # Missing artwork shouldn't fail an otherwise good download.
-                print(f"  (artwork not added for {Path(final_path).name}: {e})")
+                # Missing artwork/tags shouldn't fail an otherwise good download.
+                print(f"  (cover/tags not added for {Path(final_path).name}: {e})")
 
     with (lock or contextlib.nullcontext()):
         with archive_path.open("a", encoding="utf-8") as f:
             f.write(url + "\n")
+    return "downloaded"
 
+
+# --------------------------------------------------------------------------
+# Covers and tags
+# --------------------------------------------------------------------------
 
 def _best_thumbnail_url(info: dict):
     """Pick the largest thumbnail, preferring JPEG (ffmpeg reads both)."""
@@ -343,43 +443,47 @@ def _best_thumbnail_url(info: dict):
     return thumbs[-1]["url"]
 
 
-# Hide the console window ffmpeg/ffprobe would otherwise flash up when
-# running from the windowed (GUI) exe.
-_NO_WINDOW = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-
-
 def has_artwork(audio_path: Path) -> bool:
     r = subprocess.run(
-        **_NO_WINDOW,
-        args=
-        [tool_path("ffprobe") or "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=index",
-         "-of", "csv=p=0", str(audio_path)],
-        capture_output=True, text=True,
+        [tool_path("ffprobe") or "ffprobe", "-v", "error", "-select_streams", "v",
+         "-show_entries", "stream=index", "-of", "csv=p=0", str(audio_path)],
+        capture_output=True, text=True, **_NO_WINDOW,
     )
     return bool(r.stdout.strip())
 
 
-def embed_artwork(audio_path: Path, info: dict):
-    """Download the video's thumbnail, crop it to a centered square (YouTube Music
-    puts the square album cover in the middle of a 16:9 image) and embed it as
-    the file's front cover, so it shows in Apple Music / iTunes and other players."""
-    url = _best_thumbnail_url(info)
-    if not url:
-        raise RuntimeError("no thumbnail available")
+def finalize_file(audio_path: Path, info: Optional[dict] = None, tags: Optional[dict] = None,
+                  thumbnail: Optional[Path] = None):
+    """Embed a square cover and/or extra tags in one ffmpeg pass.
+
+    Cover: `info`'s best thumbnail (or a local `thumbnail` image) is cropped to a
+    centered square (YouTube Music puts the square album cover in the middle of
+    a 16:9 image) and embedded as the front cover, so it shows in Apple Music /
+    iTunes and other players. Without a cover, existing streams are kept as-is.
+    """
     audio_path = Path(audio_path)
     with tempfile.TemporaryDirectory() as tmp:
-        thumb = Path(tmp) / "thumb"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            thumb.write_bytes(resp.read())
+        cover = thumbnail
+        if info is not None and cover is None:
+            url = _best_thumbnail_url(info)
+            if not url:
+                raise RuntimeError("no thumbnail available")
+            cover = Path(tmp) / "thumb"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                cover.write_bytes(resp.read())
+
         out = Path(tmp) / ("out" + audio_path.suffix)
-        cmd = [
-            tool_path("ffmpeg") or "ffmpeg", "-v", "error", "-y", "-i", str(audio_path), "-i", str(thumb),
-            "-map", "0:a", "-map", "1:0", "-c:a", "copy",
-            "-c:v", "mjpeg", "-q:v", "2", "-vf", r"crop=min(iw\,ih):min(iw\,ih)",
-            "-disposition:v", "attached_pic",
-            "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)",
-        ]
+        cmd = [tool_path("ffmpeg") or "ffmpeg", "-v", "error", "-y", "-i", str(audio_path)]
+        if cover is not None:
+            cmd += ["-i", str(cover), "-map", "0:a", "-map", "1:0", "-c:a", "copy",
+                    "-c:v", "mjpeg", "-q:v", "2", "-vf", r"crop=min(iw\,ih):min(iw\,ih)",
+                    "-disposition:v", "attached_pic",
+                    "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"]
+        else:
+            cmd += ["-map", "0", "-c", "copy"]
+        for key, value in (tags or {}).items():
+            cmd += ["-metadata", f"{key}={value}"]
         if audio_path.suffix.lower() == ".mp3":
             cmd += ["-id3v2_version", "3"]  # ID3v2.3: the version Apple Music reads most reliably
         r = subprocess.run(cmd + [str(out)], capture_output=True, text=True, **_NO_WINDOW)
@@ -387,6 +491,15 @@ def embed_artwork(audio_path: Path, info: dict):
             raise RuntimeError(r.stderr.strip()[-300:] or "ffmpeg failed")
         shutil.move(str(out), str(audio_path))
 
+
+def embed_artwork(audio_path: Path, info: dict):
+    """Embed the video's thumbnail as a square front cover (kept for compatibility)."""
+    finalize_file(audio_path, info=info)
+
+
+# --------------------------------------------------------------------------
+# Existing files: covers and renaming
+# --------------------------------------------------------------------------
 
 def find_downloaded_file(folder: Path, numbered_name, plain_name, url, code, ext):
     """Locate a song's file whether it currently has the numbered or plain name."""
@@ -410,37 +523,30 @@ def add_artwork_to_existing(csv_path: Path, out: Path, ext: str, cookie_opts: di
     added = skipped = missing = failed = 0
     ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True, **(cookie_opts or {})}
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        for i, ((category, url, numbered_name, code), (_, _, plain_name, _)) in enumerate(
-                zip(numbered_rows, plain_rows), start=1):
+        for i, (row, plain) in enumerate(zip(numbered_rows, plain_rows, strict=True), start=1):
             if STOP.is_set():
                 print("\nStopped.")
                 break
-            folder = (out / category) if category else out
-            path = find_downloaded_file(folder, numbered_name, plain_name, url, code, ext)
+            folder = (out / row.category) if row.category else out
+            path = find_downloaded_file(folder, row.final_name, plain.final_name, row.url, row.code, ext)
             if not path:
                 missing += 1
-                print(f"[{i}/{total}] not found: {category}/{plain_name or url}")
+                print(f"[{i}/{total}] not found: {row.category}/{plain.final_name or row.url}")
                 continue
             if has_artwork(path):
                 skipped += 1
                 continue
             try:
                 time.sleep(random.uniform(1.0, 2.5))  # stay under YouTube's rate limits
-                info = ydl.extract_info(url, download=False, process=False)
-                embed_artwork(path, info)
+                info = ydl.extract_info(row.url, download=False, process=False)
+                finalize_file(path, info=info)
                 added += 1
-                print(f"[{i}/{total}] artwork added: {category}/{path.name}")
+                print(f"[{i}/{total}] artwork added: {row.category}/{path.name}")
             except Exception as e:
                 failed += 1
-                print(f"[{i}/{total}] FAILED: {category}/{path.name}: {e}")
+                print(f"[{i}/{total}] FAILED: {row.category}/{path.name}: {e}")
     print(f"\nArtwork added: {added}. Already had artwork: {skipped}. "
           f"Not found: {missing}. Failed: {failed}.")
-
-
-def video_id(url: str):
-    """Extract the 11-character YouTube video id from a watch / youtu.be URL."""
-    m = re.search(r"(?:[?&]v=|youtu\.be/|/shorts/)([\w-]{11})", url)
-    return m.group(1) if m else None
 
 
 def rename_files(csv_path: Path, out: Path, to_numbered: bool, ext: str, dry_run: bool = False):
@@ -452,21 +558,23 @@ def rename_files(csv_path: Path, out: Path, to_numbered: bool, ext: str, dry_run
     plain_rows = list(read_csv_rows(csv_path, numbering=False))
 
     renamed = already = missing = conflicts = 0
-    for (category, url, numbered_name, code), (_, _, plain_name, _) in zip(numbered_rows, plain_rows):
-        folder = (out / category) if category else out
-        if numbered_name:
-            src_name, dst_name = (plain_name, numbered_name) if to_numbered else (numbered_name, plain_name)
+    for row, plain in zip(numbered_rows, plain_rows, strict=True):
+        folder = (out / row.category) if row.category else out
+        if row.final_name:
+            src_name, dst_name = ((plain.final_name, row.final_name) if to_numbered
+                                  else (row.final_name, plain.final_name))
             src = folder / f"{src_name}.{ext}"
             dst = folder / f"{dst_name}.{ext}"
         else:
             # Row had no CSV name, so the file is named after the video title:
             # "<title> [<id>]_0001.mp3" (numbered) or "<title> [<id>].mp3" (plain).
-            vid = video_id(url)
+            vid = video_id(row.url)
             if not vid:
                 missing += 1
                 continue
-            numbered_suffix, plain_suffix = f" [{vid}]_{code}.{ext}", f" [{vid}].{ext}"
-            src_suffix, dst_suffix = (plain_suffix, numbered_suffix) if to_numbered else (numbered_suffix, plain_suffix)
+            numbered_suffix, plain_suffix = f" [{vid}]_{row.code}.{ext}", f" [{vid}].{ext}"
+            src_suffix, dst_suffix = ((plain_suffix, numbered_suffix) if to_numbered
+                                      else (numbered_suffix, plain_suffix))
             matches = list(folder.glob("*" + glob.escape(src_suffix))) if folder.exists() else []
             if not matches:
                 dst_matches = list(folder.glob("*" + glob.escape(dst_suffix))) if folder.exists() else []
@@ -500,17 +608,158 @@ def rename_files(csv_path: Path, out: Path, to_numbered: bool, ext: str, dry_run
           f"Not found: {missing}. Skipped (name clash): {conflicts}.")
 
 
-def main(argv=None):
-    """Command-line entry point. argv lets the GUI pass options directly."""
-    parser = argparse.ArgumentParser(
-        description="Download songs from YouTube / YouTube Music as MP3, into one folder per category.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""\
+# --------------------------------------------------------------------------
+# Failed songs report
+# --------------------------------------------------------------------------
+
+def write_failed_report(out: Path, failures):
+    """Write <out>/failed.csv (name, category, link, error), or remove it when nothing failed.
+    Returns the path, or None."""
+    path = out / FAILED_NAME
+    if not failures:
+        if path.exists():
+            path.unlink()
+        return None
+    out.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["name", "category", "link", "error"])
+        for row, message in failures:
+            hint = error_hint(message)
+            w.writerow([row.title or "", row.category, row.url, f"{message} ({hint})" if hint else message])
+    return path
+
+
+def count_failed(out: Path) -> int:
+    """Number of songs listed in <out>/failed.csv (0 if none)."""
+    path = Path(out) / FAILED_NAME
+    if not path.exists():
+        return 0
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        return max(0, sum(1 for _ in csv.reader(f)) - 1)
+
+
+# --------------------------------------------------------------------------
+# Importing playlists / albums into a CSV
+# --------------------------------------------------------------------------
+
+_JUNK_WORDS = (r"official|video|audio|lyrics?|visuali[sz]er|vertical|music\s*video|\bmv\b|\bhd\b|\b4k\b"
+               r"|explicit|clean|full\s*song")
+_JUNK_BRACKETS = re.compile(r"\s*[\(\[【]([^\)\]】]*(" + _JUNK_WORDS + r")[^\)\]】]*)[\)\]】]", re.I)
+
+
+def clean_artist(name: str) -> str:
+    """'Slipknot - Topic' -> 'Slipknot'; 'SlipknotVEVO' -> 'Slipknot'."""
+    name = re.sub(r"\s*-\s*Topic$", "", (name or "").strip())
+    name = re.sub(r"\s*VEVO$", "", name, flags=re.I)
+    return name.strip()
+
+
+def clean_title(title: str, artist: str = "") -> str:
+    """Make a video title look like a song title:
+    'Slipknot - Unsainted [OFFICIAL VIDEO]' -> 'Unsainted'.
+    Keeps meaningful extras such as '(feat. X)', '(Live)' or '(Remastered)'."""
+    t = _JUNK_BRACKETS.sub("", (title or "").strip())
+    t = re.sub(r"\s*\|.*$", "", t)  # "Song | Album Name" -> "Song"
+    if artist:
+        t = re.sub(r"^\s*" + re.escape(artist) + r"\s*[-–—:]\s*", "", t, flags=re.I)
+    t = re.sub(r"\s{2,}", " ", t).strip(" -–—")
+    return t or (title or "").strip()
+
+
+def _is_playlist_entry(entry: dict) -> bool:
+    url = entry.get("url") or ""
+    return entry.get("ie_key") == "YoutubeTab" or ("list=" in url and "watch?" not in url)
+
+
+def playlist_rows(url: str, category: Optional[str] = None, cookie_opts: dict = None):
+    """Return [(name, category, link)] for a playlist, album, or a channel's
+    releases page (each album on it is expanded). Uses flat extraction only."""
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": True, **(cookie_opts or {})}
+    rows = []
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+        entries = [e for e in (info.get("entries") or []) if e]
+        if not entries and info.get("id") and info.get("_type") != "playlist":
+            entries = [info]  # a single video link
+        queue = [(info, e) for e in entries]
+        while queue:
+            parent, e = queue.pop(0)
+            if _is_playlist_entry(e):
+                time.sleep(1)  # one request per album: keep it gentle
+                sub = ydl.extract_info(e["url"], download=False)
+                queue.extend((sub, se) for se in (sub.get("entries") or []) if se)
+                continue
+            vid = e.get("id") if re.fullmatch(r"[\w-]{11}", e.get("id") or "") else video_id(e.get("url") or "")
+            if not vid:
+                continue
+            artist = clean_artist(e.get("channel") or e.get("uploader") or parent.get("channel")
+                                  or parent.get("uploader") or "")
+            folder = category or artist or clean_artist(parent.get("title") or "") or "Uncategorized"
+            rows.append((clean_title(e.get("title") or "", artist), folder,
+                         f"https://music.youtube.com/watch?v={vid}"))
+    return rows
+
+
+def import_playlists(urls, csv_path: Path, category: Optional[str] = None, cookie_opts: dict = None):
+    """Create csv_path, or append to it, with every song of the given playlists.
+    Songs already in the CSV (same video) are skipped. Returns the number added."""
+    csv_path = Path(csv_path)
+    existing_ids, fieldnames, cols = set(), ["name", "category", "link"], None
+    if csv_path.exists() and csv_path.stat().st_size > 0:
+        with open(csv_path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames or fieldnames
+            cols = detect_columns(fieldnames)
+            if not cols["link"]:
+                sys.exit(f"{csv_path} has no 'link' column; choose a new file name.")
+            for r in reader:
+                for link in split_links(r.get(cols["link"]) or ""):
+                    existing_ids.add(video_id(link) or link)
+    new_file = cols is None
+    if new_file:
+        cols = {"name": "name", "category": "category", "link": "link"}
+
+    added = 0
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(csv_path, "a" if not new_file else "w", newline="",
+              encoding="utf-8" if not new_file else "utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+        if new_file:
+            writer.writeheader()
+        for url in urls:
+            print(f"Reading {url} ...")
+            rows = playlist_rows(url, category, cookie_opts)
+            new = 0
+            for name, folder, link in rows:
+                key = video_id(link) or link
+                if key in existing_ids:
+                    continue
+                existing_ids.add(key)
+                out = {fn: "" for fn in fieldnames}
+                if cols["name"]:
+                    out[cols["name"]] = name
+                if cols["category"]:
+                    out[cols["category"]] = folder
+                out[cols["link"]] = link
+                writer.writerow(out)
+                new += 1
+            added += new
+            print(f"  {len(rows)} song(s) found, {new} added.")
+    print(f"\nAdded {added} song(s) to {csv_path}.")
+    return added
+
+
+# --------------------------------------------------------------------------
+# Command line
+# --------------------------------------------------------------------------
+
+EPILOG = """\
 CSV format (header row required):
   name,category,link
   Duality,Slipknot,https://music.youtube.com/watch?v=B2lmOei7qfk
 
-  name      song title used for the filename (blank = use the video title)
+  name      song title used for the file name (blank = use the video title)
   category  folder name, e.g. the artist (optional column)
   link      YouTube / YouTube Music URL (several allowed, separated by , ; or newline)
 
@@ -518,102 +767,143 @@ Output: <out>/<category>/01_Song Title_0001.mp3
         (or <out>/<category>/Song Title.mp3 with --no-numbering)
 
 Examples:
-  %(prog)s --csv metal_playlist.csv
-  %(prog)s --csv metal_playlist.csv --out D:\\Music --no-numbering
-  %(prog)s --csv metal_playlist.csv --cookies-from-browser firefox
-  %(prog)s --csv metal_playlist.csv --cookies cookies.txt --workers 1
+  %(prog)s --csv metal.csv
+  %(prog)s --csv metal.csv --out D:\\Music --no-numbering
+  %(prog)s --csv metal.csv --format m4a            original quality, no re-encoding
+  %(prog)s --csv metal.csv --cookies-from-browser firefox
+  %(prog)s --csv metal.csv --artist-from-category  category = artist tag
 
-Rename already-downloaded files (no re-download):
-  %(prog)s --csv metal_playlist.csv --rename plain --dry-run
-  %(prog)s --csv metal_playlist.csv --rename plain
-  %(prog)s --csv metal_playlist.csv --rename numbered
+Make a song list from a playlist, an album or an artist's releases page:
+  %(prog)s --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
+  %(prog)s --from-playlist URL1 URL2 --csv new.csv --category "Road trip"
 
-Add album covers to already-downloaded files (no re-download):
-  %(prog)s --csv burmese_pop.csv --out burmese --add-artwork
+Fix files that already exist (no re-download):
+  %(prog)s --csv metal.csv --rename plain --dry-run
+  %(prog)s --csv metal.csv --rename numbered
+  %(prog)s --csv metal.csv --add-artwork
 
-Already-downloaded songs are skipped on re-run. Press Ctrl+C to stop
-(press it twice to quit immediately); unfinished songs are retried next run.
-""",
+Finished songs are skipped on re-run, so running the same list again retries
+only the songs that failed (they're listed in <out>/failed.csv). Press Ctrl+C
+to stop (twice to quit immediately).
+"""
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Download songs from YouTube / YouTube Music as MP3 or M4A with album covers, "
+                    "into one folder per category.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=EPILOG,
     )
-    parser.add_argument("--csv", required=True, type=Path,
-                        help="Path to the CSV file (columns: name, category, link)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--csv", type=Path,
+                        help="The song list (columns: name, category, link). With --from-playlist: "
+                             "the CSV to create or add to.")
     parser.add_argument("--out", default=Path("downloads"), type=Path,
                         help="Base output directory (default: downloads)")
-    parser.add_argument("--format", default="mp3", help="Audio format (default: mp3)")
-    parser.add_argument("--quality", default="192", help="Audio bitrate in kbps (default: 192)")
-    parser.add_argument(
-        "--js-runtime",
-        default="auto",
-        choices=["auto", "node", "deno", "bun", "quickjs", "quickjs-ng", "none"],
-        help="JavaScript runtime yt-dlp uses to solve YouTube's player challenges "
-             "(default: auto = Deno, Node.js or Bun, whichever is installed). "
-             "Use 'none' to disable (may reduce available formats).",
-    )
-    parser.add_argument(
-        "--workers",
-        type=int,
-        default=2,
-        help="Number of songs to download in parallel (default: 2). Keep this low to "
-             "avoid YouTube rate-limiting or bot-detection challenges.",
-    )
-    parser.add_argument(
-        "--no-numbering",
-        action="store_true",
-        help="Don't add the per-category number before the title (01_) or the search "
-             "code after it (_0001). Files are saved as just 'Song Title.mp3'. "
-             "The search code is still written to the MP3 Comment tag.",
-    )
+    parser.add_argument("--format", default="mp3", choices=FORMATS,
+                        help="mp3 (default), or m4a: YouTube's original AAC audio, saved without "
+                             "re-encoding (best quality, smaller files; plays in Apple Music/iTunes)")
+    parser.add_argument("--quality", default="192",
+                        help="MP3 bitrate in kbps (default: 192). Ignored for m4a.")
+    parser.add_argument("--workers", type=int, default=2,
+                        help="Songs downloaded in parallel (default: 2). Keep this low to avoid "
+                             "YouTube rate-limiting or bot-detection challenges.")
+    parser.add_argument("--no-numbering", action="store_true",
+                        help="Save as 'Song Title.mp3' instead of '01_Song Title_0001.mp3'. "
+                             "The search code is still written to the Comment tag.")
+    parser.add_argument("--no-artwork", action="store_true",
+                        help="Don't embed the album cover (YouTube thumbnail, cropped square).")
+    parser.add_argument("--youtube-tags", action="store_true",
+                        help="Keep YouTube's video title in the title tag. By default the CSV name "
+                             "is used as the title and the row's position in its category as the "
+                             "track number, so players show 'Duality', not 'Slipknot - Duality (Audio)'.")
+    parser.add_argument("--artist-from-category", action="store_true",
+                        help="Write the category as the artist and album artist tags "
+                             "(useful when categories are artists).")
     cookie_group = parser.add_mutually_exclusive_group()
-    cookie_group.add_argument(
-        "--cookies-from-browser",
-        metavar="BROWSER[:PROFILE]",
-        help="Use YouTube cookies from your browser, e.g. firefox, chrome, edge, brave, "
-             "or 'chrome:Profile 1'. Needed for age-restricted songs.",
-    )
-    cookie_group.add_argument(
-        "--cookies",
-        type=Path,
-        metavar="FILE",
-        help="Use a Netscape-format cookies.txt file exported from your browser.",
-    )
-    parser.add_argument(
-        "--rename",
-        choices=["plain", "numbered"],
-        help="Don't download. Rename files already in --out instead: 'plain' turns "
-             "01_Song_0001.mp3 into Song.mp3, 'numbered' does the reverse. Use the "
-             "same CSV (same row order) that the files were downloaded with.",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="With --rename: only show what would be renamed, don't change anything.",
-    )
-    parser.add_argument(
-        "--no-artwork",
-        action="store_true",
-        help="Don't embed the album cover (YouTube thumbnail, cropped square) into downloaded files.",
-    )
-    parser.add_argument(
-        "--add-artwork",
-        action="store_true",
-        help="Don't download. Embed album covers into files already in --out "
-             "(files that already have artwork are skipped).",
-    )
-    args = parser.parse_args(argv)
+    cookie_group.add_argument("--cookies-from-browser", metavar="BROWSER[:PROFILE]",
+                              help="Use YouTube cookies from your browser, e.g. firefox, chrome, edge, "
+                                   "brave, or 'chrome:Profile 1'. Needed for age-restricted songs.")
+    cookie_group.add_argument("--cookies", type=Path, metavar="FILE",
+                              help="Use a Netscape-format cookies.txt file exported from your browser.")
+    parser.add_argument("--js-runtime", default="auto",
+                        choices=["auto", "node", "deno", "bun", "quickjs", "quickjs-ng", "none"],
+                        help="JavaScript runtime yt-dlp uses for YouTube's player challenges "
+                             "(default: auto = Deno, Node.js or Bun, whichever is installed).")
+    parser.add_argument("--log", type=Path, metavar="FILE",
+                        help=f"Log file (default: <out>/{LOG_NAME}, appended to each run)")
+    parser.add_argument("--no-log", action="store_true", help="Don't write a log file.")
 
-    if args.dry_run and not args.rename:
-        parser.error("--dry-run only works together with --rename")
-    if args.rename and args.add_artwork:
-        parser.error("use --rename and --add-artwork in separate runs")
+    modes = parser.add_argument_group("other modes (no downloading)")
+    modes.add_argument("--from-playlist", nargs="+", metavar="URL",
+                       help="Create the --csv file (or add to it) from YouTube / YouTube Music "
+                            "playlists, albums or an artist's releases page. Songs already in "
+                            "the CSV are skipped.")
+    modes.add_argument("--category", metavar="NAME",
+                       help="With --from-playlist: put every song in this folder instead of one "
+                            "folder per artist.")
+    modes.add_argument("--rename", choices=["plain", "numbered"],
+                       help="Rename files already in --out: 'plain' turns 01_Song_0001.mp3 into "
+                            "Song.mp3, 'numbered' does the reverse. Use the same CSV (same row "
+                            "order) the files were downloaded with.")
+    modes.add_argument("--dry-run", action="store_true",
+                       help="With --rename: only show what would be renamed.")
+    modes.add_argument("--add-artwork", action="store_true",
+                       help="Embed album covers into files already in --out "
+                            "(files that already have one are skipped).")
+    modes.add_argument("--check-update", action="store_true",
+                       help="Check GitHub for a newer version and exit.")
+    return parser
 
-    cookie_opts = {}
+
+def cookie_options(args) -> dict:
+    opts = {}
     if args.cookies_from_browser:
         browser, _, profile = args.cookies_from_browser.partition(":")
-        cookie_opts["cookiesfrombrowser"] = (browser.lower(), profile or None, None, None)
+        opts["cookiesfrombrowser"] = (browser.lower(), profile or None, None, None)
     elif args.cookies:
         if not args.cookies.exists():
             sys.exit(f"Cookies file not found: {args.cookies}")
-        cookie_opts["cookiefile"] = str(args.cookies)
+        opts["cookiefile"] = str(args.cookies)
+    return opts
+
+
+def main(argv=None):
+    """Command-line entry point. argv lets the GUI pass options directly."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.check_update:
+        try:
+            update = check_for_update()
+        except Exception as e:
+            sys.exit(f"Couldn't check for updates: {e}")
+        if update:
+            print(f"Version {update[0]} is available (you have {__version__}): {update[1]}")
+        else:
+            print(f"You have the latest version ({__version__}).")
+        return
+
+    if not args.csv:
+        parser.error("--csv is required")
+    if args.dry_run and not args.rename:
+        parser.error("--dry-run only works together with --rename")
+    if sum(bool(x) for x in (args.rename, args.add_artwork, args.from_playlist)) > 1:
+        parser.error("use --rename, --add-artwork and --from-playlist in separate runs")
+    if args.category and not args.from_playlist:
+        parser.error("--category only works together with --from-playlist")
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
+
+    cookie_opts = cookie_options(args)
+
+    if args.from_playlist:
+        import_playlists(args.from_playlist, args.csv, args.category, cookie_opts)
+        return
+
+    if not args.csv.exists():
+        sys.exit(f"CSV file not found: {args.csv}")
 
     if not args.rename:
         # Downloading and embedding artwork both need ffmpeg/ffprobe.
@@ -625,62 +915,57 @@ Already-downloaded songs are skipped on re-run. Press Ctrl+C to stop
                 f"or install FFmpeg (e.g. 'winget install Gyan.FFmpeg') and open a new terminal."
             )
 
-    if args.rename or args.add_artwork:
-        if not args.csv.exists():
-            sys.exit(f"CSV file not found: {args.csv}")
+    log_path = None if args.no_log else (args.log or args.out / LOG_NAME)
+    mode = "rename" if args.rename else "add-artwork" if args.add_artwork else "download"
+    with log_to_file(log_path, f"{mode}  {args.csv}"):
         if args.rename:
             rename_files(args.csv, args.out, args.rename == "numbered", args.format, args.dry_run)
-        else:
+        elif args.add_artwork:
             add_artwork_to_existing(args.csv, args.out, args.format, cookie_opts)
-        return
+        else:
+            run_downloads(args, cookie_opts)
 
-    if not args.csv.exists():
-        sys.exit(f"CSV file not found: {args.csv}")
 
+def run_downloads(args, cookie_opts: dict):
     js_runtimes = resolve_js_runtime(args.js_runtime)
     rows = list(read_csv_rows(args.csv, numbering=not args.no_numbering))
     if not rows:
-        sys.exit("No (Category, Link) pairs found in the CSV.")
+        sys.exit("No links found in the CSV.")
 
-    # Interleave rows round-robin across categories (A,B,C,D,A,B,C,D,...) instead
-    # of leaving them grouped as they appear in the CSV. Tasks are submitted to
-    # the thread pool in this order, so interleaving means the first batch of
-    # submitted tasks already spans every category — with --workers set to the
-    # number of categories, all of them start downloading in parallel right away
-    # instead of working through one category before reaching the next.
-    rows_by_category = {}
+    # Interleave rows round-robin across categories (A,B,C,A,B,C,...) so the
+    # first tasks submitted already span every category.
+    by_category = {}
     for row in rows:
-        rows_by_category.setdefault(row[0], []).append(row)
-    rows = [row for group in zip_longest(*rows_by_category.values()) for row in group if row is not None]
+        by_category.setdefault(row.category, []).append(row)
+    rows = [row for group in zip_longest(*by_category.values()) for row in group if row is not None]
 
-    print(f"Found {len(rows)} link(s) across {len(set(c for c, _, _, _ in rows))} categor(y/ies), "
+    print(f"Found {len(rows)} link(s) across {len(by_category)} categor(y/ies), "
           f"using {args.workers} parallel worker(s).\n")
 
-    # One lock per category: songs in the same category share an archive file
-    # (out_dir/.downloaded.txt). The lock only guards the brief read/append to
-    # that file (see download_song()), not the download itself, so songs in
-    # the same category still download fully in parallel with each other --
-    # this just stops their archive-file writes from colliding.
-    category_locks = {category: threading.Lock() for category in {c for c, _, _, _ in rows}}
+    # One lock per category: songs in a category share .downloaded.txt.
+    locks = {category: threading.Lock() for category in by_category}
+    downloaded = skipped = 0
+    failures = []
 
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=args.workers)
     try:
         future_to_row = {
             executor.submit(
                 download_song,
-                url,
-                (args.out / category) if category else args.out,
+                row.url,
+                (args.out / row.category) if row.category else args.out,
                 args.format,
                 args.quality,
-                song_name,
+                row.final_name,
                 js_runtimes,
-                category_locks[category],
-                global_code,
+                locks[row.category],
+                row.code,
                 not args.no_numbering,
                 cookie_opts,
                 not args.no_artwork,
-            ):(category, url, song_name, global_code)
-            for category, url, song_name, global_code in rows
+                song_tags(row, not args.youtube_tags, args.artist_from_category),
+            ): row
+            for row in rows
         }
 
         # Wait with a short timeout in a loop instead of blocking indefinitely:
@@ -692,6 +977,7 @@ Already-downloaded songs are skipped on re-run. Press Ctrl+C to stop
                 # Stop requested from outside (the GUI's Stop button): cancel
                 # queued songs; running ones abort via the progress hook.
                 executor.shutdown(wait=False, cancel_futures=True)
+                write_failed_report(args.out, failures)
                 print("\nStopped. Finished songs are kept; unfinished ones will be retried next run.")
                 return
             done, pending = concurrent.futures.wait(
@@ -699,16 +985,29 @@ Already-downloaded songs are skipped on re-run. Press Ctrl+C to stop
             )
             for future in done:
                 i += 1
-                category, url, song_name, global_code = future_to_row[future]
-                label = song_name or "(video title)"
+                row = future_to_row[future]
+                label = row.final_name or "(video title)"
+                prefix = f"[{i}/{len(rows)}] [{row.category}] [{row.code}] {label}"
                 try:
-                    future.result()
-                    print(f"[{i}/{len(rows)}] [{category}] [{global_code}] {label} <- {url}")
+                    result = future.result()
+                except Cancelled:
+                    continue
                 except Exception as e:
-                    print(f"[{i}/{len(rows)}] [{category}] [{global_code}] {label} -> FAILED: {e}")
+                    message = re.sub(r"^ERROR:\s*", "", str(e)).strip()
+                    failures.append((row, message))
+                    hint = error_hint(message)
+                    print(f"{prefix} -> FAILED: {message}" + (f"\n    Tip: {hint}" if hint else ""))
+                    continue
+                if result == "skipped":
+                    skipped += 1
+                    print(f"{prefix} (already downloaded)")
+                else:
+                    downloaded += 1
+                    print(f"{prefix} <- {row.url}")
     except KeyboardInterrupt:
         STOP.set()
         executor.shutdown(wait=False, cancel_futures=True)
+        write_failed_report(args.out, failures)
         print("\nCtrl+C pressed - stopping. Finished songs are kept; unfinished ones "
               "will be retried on the next run.")
         try:
@@ -721,7 +1020,11 @@ Already-downloaded songs are skipped on re-run. Press Ctrl+C to stop
         os._exit(130)
 
     executor.shutdown(wait=True)
-    print("\nDone.")
+    report = write_failed_report(args.out, failures)
+    print(f"\nDone. Downloaded: {downloaded}. Already downloaded: {skipped}. Failed: {len(failures)}.")
+    if report:
+        print(f"Failed songs are listed in {report}.\n"
+              "Run the same list again to retry them (finished songs are skipped).")
 
 
 if __name__ == "__main__":

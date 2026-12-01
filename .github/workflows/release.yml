@@ -1,6 +1,9 @@
 name: Build and release
 
-# Push a tag like v1.0.0 to build the Windows exes and publish a GitHub release.
+# Push a tag like v2.0.0 to test, build the Windows exes and publish a GitHub
+# release (notes come from CHANGELOG.md). The tag must match __version__ in
+# download_music.py. After publishing, the Scoop manifest on main is updated and
+# the new version is sent to winget.
 # "Run workflow" (manual) builds the exes as a downloadable artifact only.
 on:
   push:
@@ -9,6 +12,9 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
 
 jobs:
   build:
@@ -23,7 +29,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements-dev.txt
 
       - name: Work out version
         run: |
@@ -32,53 +38,84 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV
           "Version: $v"
 
+      - name: Check the tag matches the code
+        if: github.ref_type == 'tag'
+        run: python packaging/release_tools.py check-version $env:VERSION
+
+      - name: Install FFmpeg (for the tests)
+        run: choco install ffmpeg --no-progress -y
+
+      - name: Lint and test
+        run: |
+          ruff check .
+          python -m pytest
+
       - name: Build exes
         run: |
           python packaging/make_version_info.py $env:VERSION MusicDownloader    "Music Downloader (command line)" build/cli_version.txt
           python packaging/make_version_info.py $env:VERSION MusicDownloaderGUI "Music Downloader"                build/gui_version.txt
           pyinstaller --noconfirm --onefile --console  --name MusicDownloader    --version-file build/cli_version.txt --collect-all yt_dlp_ejs download_music.py
-          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --collect-all yt_dlp_ejs gui.py
+          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 
       - name: Smoke test
         run: |
           ./dist/MusicDownloader.exe -h | Select-Object -First 3
+          $cli = ./dist/MusicDownloader.exe --version
+          "CLI says: $cli"
           foreach ($exe in "dist/MusicDownloader.exe", "dist/MusicDownloaderGUI.exe") {
             $vi = (Get-Item $exe).VersionInfo
             "{0}: {1} {2} - {3}" -f $exe, $vi.ProductName, $vi.ProductVersion, $vi.LegalCopyright
             if ($vi.ProductVersion -ne $env:VERSION) { throw "Version metadata missing in $exe" }
           }
+          if ("${{ github.ref_type }}" -eq "tag" -and -not ($cli -match [regex]::Escape($env:VERSION))) { throw "--version doesn't match" }
 
       - name: Package zip
         run: |
           $pkg = "package/MusicDownloader"
           New-Item -ItemType Directory $pkg -Force | Out-Null
-          Copy-Item dist/MusicDownloader.exe, dist/MusicDownloaderGUI.exe, packaging/README.txt $pkg
+          Copy-Item dist/MusicDownloader.exe, dist/MusicDownloaderGUI.exe, packaging/README.txt, CHANGELOG.md, LICENSE $pkg
+          python packaging/release_tools.py notices "$pkg/THIRD-PARTY-NOTICES.txt"
           Get-Content examples/metal_playlist.csv -TotalCount 4 -Encoding utf8 | Set-Content "$pkg/sample.csv" -Encoding utf8
           Compress-Archive -Path "$pkg/*" -DestinationPath MusicDownloader-windows.zip -Force
+          (Get-FileHash MusicDownloader-windows.zip -Algorithm SHA256).Hash.ToLower() + "  MusicDownloader-windows.zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
 
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: MusicDownloader-windows
-          path: MusicDownloader-windows.zip
+          path: |
+            MusicDownloader-windows.zip
+            SHA256SUMS.txt
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = @(
-            "Windows download: **MusicDownloader-windows.zip** (app + command line). Requires FFmpeg - see README.txt inside the zip."
-            ""
-            "The exes are not code-signed. To avoid the 'Windows protected your PC' warning, right-click the zip, choose Properties, tick **Unblock**, click OK, then extract it. Or run: ``Unblock-File .\MusicDownloader-windows.zip``"
-          ) -join "`n"
-          gh release create "${{ github.ref_name }}" MusicDownloader-windows.zip --title "${{ github.ref_name }}" --notes $notes
+          python packaging/release_tools.py notes $env:VERSION | Set-Content notes.md -Encoding utf8
+          gh release create "${{ github.ref_name }}" MusicDownloader-windows.zip SHA256SUMS.txt --title "${{ github.ref_name }}" --notes-file notes.md
+
+      - name: Update the Scoop manifest on main
+        if: github.ref_type == 'tag'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git switch -c scoop-update origin/main
+          python packaging/release_tools.py scoop $env:VERSION MusicDownloader-windows.zip
+          git add bucket/music-downloader.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { "Scoop manifest already up to date"; exit 0 }
+          git commit -m "Scoop: update to v$env:VERSION"
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { git pull --rebase origin main; git push origin HEAD:main }
 
   # Sends the new version to winget (microsoft/winget-pkgs) as a pull request.
   # Turns on once the WINGET_TOKEN secret exists; see packaging/winget/README.md.
   winget:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     env:
       HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}

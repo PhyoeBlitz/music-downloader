@@ -1,0 +1,25 @@
+[project]
+name = "music-downloader"
+dynamic = ["version"]
+description = "Download YouTube Music songs as MP3/M4A with album covers, one folder per artist, from a CSV list."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, bugbear, import order, pyupgrade
+select = ["E", "W", "F", "B", "I", "UP"]
+ignore = [
+  "E501",   # long strings/comments are fine; the formatter's line length is a guide
+  "UP045",  # keep Optional[...] readable for contributors
+  "UP007",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -35,7 +35,7 @@ body:
     id: log
     attributes:
       label: Log output
-      description: Copy the text from the app's log box or the terminal. It's formatted automatically.
+      description: Copy the relevant part of `music-downloader.log` (in your output folder, or File → Open log file in the app). It's formatted automatically.
       render: text
   - type: input
     id: version
