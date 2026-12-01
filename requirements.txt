@@ -1,2 +1,5 @@
-yt-dlp>=2026.11.23
-yt-dlp-ejs>=0.1.0
+# Runtime dependencies. yt-dlp and yt-dlp-ejs are pinned on purpose: the weekly
+# "Update yt-dlp" workflow bumps them and publishes a new release automatically.
+yt-dlp==2026.11.23
+yt-dlp-ejs==0.8.0
+tkinterdnd2==0.7.0
