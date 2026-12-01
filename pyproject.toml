@@ -4,11 +4,11 @@ dynamic = ["version"]
 description = "Download YouTube Music songs as MP3/M4A with album covers, one folder per artist, from a CSV list."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [tool.ruff]
 line-length = 110
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]

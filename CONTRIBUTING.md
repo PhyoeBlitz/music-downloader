@@ -21,7 +21,7 @@ Many download errors come from YouTube changes and are fixed by a newer yt-dlp.
 
 ## Development setup
 
-You need Windows, [Python 3.10+](https://www.python.org/downloads/) and FFmpeg
+You need Windows, [Python 3.11+](https://www.python.org/downloads/) and FFmpeg
 (`winget install Gyan.FFmpeg`). Node.js is optional but makes YouTube downloads more reliable.
 
 ```powershell

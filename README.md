@@ -145,7 +145,7 @@ python -m venv .venv
 .\.venv\Scripts\ruff check .                               # lint
 ```
 
-Requires Python 3.10+ and FFmpeg on PATH. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Requires Python 3.11+ (needed by yt-dlp) and FFmpeg on PATH. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Build the exes
 
