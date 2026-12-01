@@ -1,39 +1,56 @@
 # Music Downloader
 
-Download songs from YouTube / YouTube Music as MP3 files **with album covers**, sorted into one
-folder per artist (or any category you like), from a simple CSV list. Comes with a Windows app
-and a command-line tool. Website: <https://phyoeblitz.github.io/music-downloader/>
+[![CI](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/PhyoeBlitz/music-downloader)](https://github.com/PhyoeBlitz/music-downloader/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![Music Downloader window](docs/screenshot.png)
+Download songs from YouTube / YouTube Music as MP3 or M4A files **with album covers**, sorted into
+one folder per artist (or any category you like), from a simple song list. Import a whole playlist
+or album in one step. Comes with a Windows app (English, 日本語, မြန်မာ) and a command-line tool.
+Website: <https://phyoeblitz.github.io/music-downloader/>
+
+![Music Downloader downloading songs](docs/demo.gif)
 
 ## Features
 
-- **CSV song lists**: `name,category,link`, so each category (e.g. artist) gets its own folder
-- **Album covers embedded** in every MP3, so artwork shows up in Apple Music / iTunes, Windows Media Player and other players
-- **Numbered or plain file names**: `01_Duality_0001.mp3` or just `Duality.mp3`
-- **Switch names later without re-downloading** (numbered ↔ plain)
+- **Song lists** (CSV: `name,category,link`), so each category, e.g. the artist, gets its own folder
+- **Import a playlist, album or an artist's releases page** into a song list, with clean titles
+- **Album covers embedded**, so artwork shows up in Apple Music / iTunes, Windows Media Player and other players
+- **MP3, or M4A in original quality** (YouTube's own audio, no re-encoding)
+- **Tidy tags**: the song title from your list and track numbers, optionally the category as artist
+- **Numbered or plain file names**: `01_Duality_0001.mp3` or just `Duality.mp3`, and switch later without re-downloading
 - **Add covers to songs you already downloaded**, without downloading them again
-- **Resumable**: already-downloaded songs are skipped; stop any time and continue later
-- **Parallel downloads** with built-in pacing to avoid YouTube rate limits
+- **Resumable**: finished songs are skipped; stop any time and continue later
+- **Retry failed songs**: failures are listed in `failed.csv` with the reason and a tip
+- **Built-in song list editor**, drag and drop, remembered settings, log file, update notice
 - **YouTube sign-in** via browser cookies or `cookies.txt` for age-restricted songs
 
-## Download (Windows)
+## Install (Windows 10/11)
 
-**With winget** (installs FFmpeg too; available once the winget listing is approved):
+**winget** (installs FFmpeg too; available once the winget listing is approved):
 
 ```powershell
 winget install PhyoeBlitz.MusicDownloader
 ```
 
-Then run `music-downloader-gui` (app) or `music-downloader` (command line) from a new terminal.
+**Scoop** (installs FFmpeg too):
 
-**Or manually:** get **MusicDownloader-windows.zip** from the [latest release](../../releases/latest). It contains:
+```powershell
+scoop bucket add music-downloader https://github.com/PhyoeBlitz/music-downloader
+scoop install music-downloader
+```
+
+With winget or Scoop, open a new terminal and run `music-downloader-gui` (app) or
+`music-downloader` (command line). Scoop also adds *Music Downloader* to the Start menu.
+
+**Zip:** get **MusicDownloader-windows.zip** from the [latest release](../../releases/latest). It contains:
 
 | File | What it is |
 |---|---|
 | `MusicDownloaderGUI.exe` | The app: double-click to open |
 | `MusicDownloader.exe` | Command-line version |
 | `README.txt` | Setup and usage |
+| `CHANGELOG.md` | What's new |
 | `sample.csv` | Example song list |
 
 With the zip you also need **FFmpeg**: run `winget install Gyan.FFmpeg`, or copy `ffmpeg.exe` and
@@ -42,7 +59,8 @@ With the zip you also need **FFmpeg**: run `winget install Gyan.FFmpeg`, or copy
 > The exes aren't code-signed, so Windows may show *"Windows protected your PC"*.
 > To avoid it, unblock the zip **before** extracting: right-click it → **Properties** → tick
 > **Unblock** → OK (or `Unblock-File .\MusicDownloader-windows.zip`). Otherwise click
-> **More info → Run anyway**.
+> **More info → Run anyway**. Installing with winget or Scoop avoids the warning.
+> Each release lists the zip's SHA-256 in `SHA256SUMS.txt`.
 
 ## Song list format
 
@@ -54,73 +72,92 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw
 
 | Column | Meaning |
 |---|---|
-| `name` | Song title used for the file name (leave blank to use the video title) |
+| `name` | Song title used for the file name and title tag (leave blank to use the video title) |
 | `category` | Folder name, e.g. the artist (optional column) |
 | `link` | YouTube or YouTube Music link; several links in one cell are allowed |
 
 Files are saved as `<output>/<category>/01_Song Title_0001.mp3`. The first number restarts per
 category and follows the row order. The last number is unique across the whole list and is also
-written to the MP3's Comment tag. Example lists are in [`examples/`](examples).
+written to the file's Comment tag. Example lists are in [`examples/`](examples).
+
+You don't have to write the list by hand: use **File → Import playlist or album** (or
+`--from-playlist`), or edit it in the app with **Edit…**.
 
 ## Using the app
 
-1. Choose your **song list (CSV)** and a **folder to save to**.
-2. Pick options: numbered names, album covers, parallel downloads, MP3 quality.
+1. Choose your **song list** and a **folder to save to** (or drop them onto the window).
+   No list yet? **File → Import playlist or album**, or **File → New song list**.
+2. Pick options: MP3 or M4A, numbered names, album covers, tags, parallel downloads.
 3. Click **Download**. Click **Stop** to stop; finished songs are kept and the rest continue next time.
-4. **Existing files** menu: add album covers to songs already downloaded, or rename them between
+4. If some songs fail, click **Retry failed**. The log (**File → Open log file**) shows why.
+5. **Existing files** menu: add album covers to songs already downloaded, or rename them between
    numbered and plain names.
+
+Change the language in the **Language** menu. Settings are saved in
+`%APPDATA%\MusicDownloader\settings.json`.
 
 ## Command line
 
 ```powershell
-MusicDownloader.exe --csv songs.csv                                # download to .\downloads
-MusicDownloader.exe --csv songs.csv --out D:\Music --no-numbering  # plain names: Song.mp3
-MusicDownloader.exe --csv songs.csv --cookies-from-browser firefox # age-restricted songs
-MusicDownloader.exe --csv songs.csv --rename plain --dry-run       # preview a rename
-MusicDownloader.exe --csv songs.csv --rename numbered              # rename back
-MusicDownloader.exe --csv songs.csv --add-artwork                  # add covers, no re-download
-MusicDownloader.exe -h                                             # all options
+MusicDownloader.exe --csv songs.csv                                  # download to .\downloads
+MusicDownloader.exe --csv songs.csv --out D:\Music --no-numbering    # plain names: Song.mp3
+MusicDownloader.exe --csv songs.csv --format m4a                     # original quality
+MusicDownloader.exe --csv songs.csv --cookies-from-browser firefox   # age-restricted songs
+MusicDownloader.exe --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
+MusicDownloader.exe --csv songs.csv --rename plain --dry-run         # preview a rename
+MusicDownloader.exe --csv songs.csv --add-artwork                    # add covers, no re-download
+MusicDownloader.exe -h                                               # all options
 ```
 
 | Option | Description |
 |---|---|
-| `--csv FILE` | Song list (required) |
+| `--csv FILE` | Song list (required). With `--from-playlist`: the list to create or add to |
 | `--out DIR` | Output folder (default `downloads`) |
+| `--format mp3\|m4a` | `mp3` (default) or `m4a`: YouTube's original audio, no re-encoding |
+| `--quality KBPS` | MP3 bitrate (default 192) |
 | `--no-numbering` | Save as `Song.mp3` instead of `01_Song_0001.mp3` |
 | `--no-artwork` | Don't embed album covers |
+| `--youtube-tags` | Keep YouTube's title in the tags instead of the CSV name and track number |
+| `--artist-from-category` | Write the category as the artist and album artist |
 | `--workers N` | Songs downloaded in parallel (default 2, keep it low) |
-| `--quality KBPS` | MP3 bitrate (default 192) |
-| `--format FMT` | Audio format (default mp3) |
 | `--cookies-from-browser BROWSER` | Use your browser's YouTube sign-in (`firefox`, `chrome`, `edge`, …) |
 | `--cookies FILE` | Use an exported `cookies.txt` |
+| `--log FILE` / `--no-log` | Log file (default `<out>\music-downloader.log`) / no log |
+| `--from-playlist URL…` | Make or extend `--csv` from playlists, albums or an artist's releases page |
+| `--category NAME` | With `--from-playlist`: one folder for everything instead of one per artist |
 | `--rename plain\|numbered` | Rename existing files instead of downloading |
 | `--dry-run` | With `--rename`: only show what would change |
 | `--add-artwork` | Embed covers into existing files instead of downloading |
+| `--check-update` / `--version` | Check for a newer version / show the version |
 | `--js-runtime NAME` | JavaScript runtime for YouTube (default `auto`) |
 
-Press **Ctrl+C** to stop (twice to quit immediately).
+Run the same list again to retry failed songs: finished ones are skipped instantly. Press
+**Ctrl+C** to stop (twice to quit immediately).
 
 ## Run from source
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python gui.py                          # app
-.\.venv\Scripts\python download_music.py --csv songs.csv  # command line
+.\.venv\Scripts\pip install -r requirements-dev.txt
+.\.venv\Scripts\python gui.py                              # app
+.\.venv\Scripts\python download_music.py --csv songs.csv   # command line
+.\.venv\Scripts\python -m pytest                           # tests
+.\.venv\Scripts\ruff check .                               # lint
 ```
 
-Requires Python 3.10+ and FFmpeg on PATH.
+Requires Python 3.10+ and FFmpeg on PATH. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Build the exes
 
 ```powershell
-.\.venv\Scripts\pip install pyinstaller
 .\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --collect-all yt_dlp_ejs download_music.py
-.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --collect-all yt_dlp_ejs gui.py
+.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 ```
 
-Releases are built by GitHub Actions when a `v*` tag is pushed (see `.github/workflows/release.yml`),
-which also sends the new version to winget (see [`packaging/winget`](packaging/winget)).
+Releases are built by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`).
+Each release also updates the Scoop manifest in [`bucket/`](bucket) and is sent to winget
+([`packaging/winget`](packaging/winget)). Every Monday, `.github/workflows/update-ytdlp.yml` checks
+for a new yt-dlp and, if there is one, publishes a patch release automatically.
 
 ## Troubleshooting
 
@@ -129,15 +166,20 @@ which also sends the new version to winget (see [`packaging/winget`](packaging/w
 | `Could not find ffmpeg` | Install FFmpeg (see above) or put `ffmpeg.exe` / `ffprobe.exe` next to the exe |
 | `Sign in to confirm you're not a bot` | Wait a while, lower `--workers`, or use YouTube sign-in |
 | `Sign in to confirm your age` | Use `--cookies-from-browser firefox` (signed in to YouTube) or a fresh `cookies.txt` |
-| Downloads suddenly fail | Update yt-dlp: `pip install -U yt-dlp yt-dlp-ejs` (or get the latest release) |
+| `This video is unavailable` | The link no longer works: find the song again and replace the link |
+| Downloads suddenly fail | Get the latest release (the app tells you when there is one) |
+
+More details are in `music-downloader.log` in the output folder.
 
 ## Privacy
 
 This program will not transfer any information to other networked systems unless specifically
-requested by the user or the person installing or operating it. It only connects to YouTube /
-YouTube Music (and the thumbnail servers they use) to download the songs listed in the CSV you
-choose. If you choose YouTube sign-in, your browser cookies or `cookies.txt` are sent only to
-YouTube. Nothing is collected, stored or sent anywhere else.
+requested by the user or the person installing or operating it. It connects to YouTube / YouTube
+Music (and the thumbnail servers they use) to read playlists and download the songs you choose.
+If you choose YouTube sign-in, your browser cookies or `cookies.txt` are sent only to YouTube.
+The app also asks GitHub for the latest version number at startup; turn this off with
+**Help → Check for updates at startup** (the command line only checks with `--check-update`).
+Nothing is collected, stored or sent anywhere else.
 
 ## Disclaimer
 
@@ -147,10 +189,11 @@ responsible for how you use it.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately as described in
-[SECURITY.md](SECURITY.md).
+Bug reports, ideas, translations and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately as
+described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE). Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org).
+[MIT](LICENSE). Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org)
+and [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2).
