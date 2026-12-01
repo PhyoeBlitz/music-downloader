@@ -1,0 +1,67 @@
+name: Update yt-dlp
+
+# YouTube changes often, and the exes bundle yt-dlp. Every week this checks PyPI
+# for a newer yt-dlp / yt-dlp-ejs. If there is one, it bumps the pins and the
+# patch version (e.g. 2.0.0 -> 2.0.1), adds a CHANGELOG entry, runs the tests,
+# pushes the commit and tag to main, and starts the release workflow, which
+# builds and publishes the release (and updates Scoop and winget).
+on:
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write  # push the commit and tag
+  actions: write   # start the release workflow
+
+concurrency:
+  group: update-ytdlp
+
+jobs:
+  update:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Check PyPI and bump versions
+        id: bump
+        run: python packaging/update_ytdlp.py
+
+      - name: Nothing to do
+        if: steps.bump.outputs.new_version == ''
+        run: '"yt-dlp is up to date."'
+
+      - name: Install dependencies
+        if: steps.bump.outputs.new_version != ''
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          choco install ffmpeg --no-progress -y
+
+      - name: Test with the new yt-dlp
+        if: steps.bump.outputs.new_version != ''
+        run: |
+          ruff check .
+          python -m pytest
+
+      - name: Commit, tag and start the release
+        if: steps.bump.outputs.new_version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.new_version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements.txt download_music.py CHANGELOG.md
+          git commit -m "Update yt-dlp (v$env:VERSION)"
+          git tag -a "v$env:VERSION" -m "v$env:VERSION"
+          git push origin HEAD:main "v$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "push failed" }
+          # Tags pushed with GITHUB_TOKEN don't trigger workflows, but workflow_dispatch does.
+          gh workflow run release.yml --ref "v$env:VERSION"

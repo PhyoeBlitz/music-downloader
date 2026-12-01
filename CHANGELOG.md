@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
+Patch releases that only update yt-dlp are published automatically.
+
+## [2.0.0] - 2026-12-01
+
+### New
+
+- **Import playlists and albums.** *File → Import playlist or album* (or `--from-playlist URL`) turns a
+  YouTube Music playlist, album, or an artist's releases page into a song list, with clean titles
+  ("Unsainted", not "Slipknot - Unsainted [OFFICIAL VIDEO]"). Importing into an existing list only adds
+  songs that aren't in it yet.
+- **M4A in original quality.** Choose *M4A (original quality)* (or `--format m4a`) to save YouTube's own
+  AAC audio without re-encoding: the best quality available, smaller files, and it plays in Apple Music
+  and iTunes with its cover.
+- **Retry failed songs.** Failed songs are listed in `failed.csv` in the output folder, with the reason
+  and a tip (for example "age-restricted: use YouTube sign-in"). The app shows a *Retry failed* button.
+- **Song list editor.** *Edit…* next to the song list (or *File → New song list*) adds, edits, deletes
+  and reorders songs, so Excel isn't needed.
+- **Tidy tags.** The CSV name is now written as the song title and the row position as the track number,
+  so players show "Duality" instead of "Slipknot - Duality (Audio)". `--youtube-tags` keeps YouTube's
+  title. New option *Use category as artist* (`--artist-from-category`).
+- **Log file.** Every run is logged to `music-downloader.log` in the output folder (*File → Open log
+  file*; `--log FILE` or `--no-log` on the command line).
+- **Update check.** The app tells you when a new version is available (can be turned off in *Help*).
+  `--check-update` and `--version` on the command line.
+- **Drag and drop** a CSV file or a folder onto the window.
+- **Remembers your settings** (folders, options, window size) between runs.
+- **Japanese and Burmese** translations of the app (*Language* menu). It starts in your Windows language.
+- **Scoop** install: `scoop bucket add music-downloader https://github.com/PhyoeBlitz/music-downloader`.
+
+### Changed
+
+- Re-running a list no longer waits before skipping songs that are already downloaded, so continuing a
+  big list is much faster. Skipped songs are shown as "(already downloaded)" and the summary counts
+  downloaded, skipped and failed songs.
+- `--format` accepts `mp3` or `m4a`.
+- The default output folder of the app is now `Music\Music Downloader` in your user folder.
+
+### For developers
+
+- Automated tests (`pytest`) and linting (`ruff`) run on every push and pull request.
+- A weekly workflow updates yt-dlp and publishes a patch release when there's a new version.
+- Releases update the Scoop manifest and submit the new version to winget automatically.
+
+## [1.0.1] - 2026-11-27
+
+- Windows version information in both exes.
+
+## [1.0.0] - 2026-11-27
+
+- First release: CSV song lists, one folder per category, album covers, numbered or plain names,
+  renaming and adding covers to existing files, YouTube sign-in, Windows app and command line.
