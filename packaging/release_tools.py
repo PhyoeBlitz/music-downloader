@@ -3,6 +3,7 @@
   python packaging/release_tools.py notes <version>          release notes from CHANGELOG.md
   python packaging/release_tools.py scoop <version> <zip>    update bucket/music-downloader.json
   python packaging/release_tools.py check-version <version>  fail unless download_music.__version__ matches
+  python packaging/release_tools.py site <version>           show the version on the landing page (docs/)
   python packaging/release_tools.py notices <out-file>       licenses of everything bundled into the exes
 """
 
@@ -56,6 +57,25 @@ def update_scoop(version: str, zip_path: Path, manifest_path: Path = SCOOP_MANIF
     arch["url"] = ZIP_URL.format(version=version)
     arch["hash"] = sha256(zip_path)
     manifest_path.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def update_site(version: str, date=None, docs: Path = None):
+    """Show the new version on the landing page: docs/version.json (read by the page)
+    and the fallback numbers written into docs/index.html."""
+    import datetime
+    docs = docs or ROOT / "docs"
+    date = date or datetime.datetime.now(datetime.UTC).date()
+    url = f"https://github.com/PhyoeBlitz/music-downloader/releases/tag/v{version}"
+    (docs / "version.json").write_text(json.dumps(
+        {"version": version, "date": date.isoformat(), "url": url}, indent=4) + "\n", encoding="utf-8")
+    page = docs / "index.html"
+    html = page.read_text(encoding="utf-8")
+    html = re.sub(r"(<[^>]*\bdata-version>)v[\d.]+", rf"\g<1>v{version}", html)
+    html = re.sub(r'(data-version-link href=")[^"]*"', rf'\g<1>{url}"', html)
+    month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[date.month - 1]  # not locale-dependent
+    html = re.sub(r"(<span data-version-date>)[^<]*", rf"\g<1>· {month} {date.day}, {date.year}", html)
+    html = re.sub(r'("softwareVersion": ")[^"]*"', rf'\g<1>{version}"', html)
+    page.write_text(html, encoding="utf-8")
 
 
 def check_version(version: str):
@@ -118,6 +138,8 @@ if __name__ == "__main__":
         update_scoop(rest[0], Path(rest[1]))
     elif cmd == "check-version" and len(rest) == 1:
         check_version(rest[0])
+    elif cmd == "site" and len(rest) == 1:
+        update_site(rest[0])
     elif cmd == "notices" and len(rest) == 1:
         Path(rest[0]).write_text(third_party_notices(), encoding="utf-8")
     else:

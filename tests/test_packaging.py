@@ -91,3 +91,25 @@ def test_version_info_file(tmp_path):
                     "MusicDownloader", "Music Downloader", str(out)], check=True, capture_output=True)
     text = out.read_text(encoding="utf-8")
     assert "filevers=(2, 0, 0, 0)" in text and "'ProductVersion', '2.0.0'" in text
+
+
+def test_update_site_version(tmp_path):
+    import datetime
+    docs = tmp_path / "docs"
+    shutil.copytree(ROOT / "docs", docs)
+    release_tools.update_site("9.8.7", date=datetime.date(2027, 3, 5), docs=docs)
+    data = json.loads((docs / "version.json").read_text(encoding="utf-8"))
+    assert data == {"version": "9.8.7", "date": "2027-03-05",
+                    "url": "https://github.com/PhyoeBlitz/music-downloader/releases/tag/v9.8.7"}
+    html = (docs / "index.html").read_text(encoding="utf-8")
+    assert html.count(">v9.8.7<") == 3  # hero, download section, zip link
+    assert html.count("/releases/tag/v9.8.7") == 2
+    assert "· Mar 5, 2027" in html
+    assert '"softwareVersion": "9.8.7"' in html
+    assert "v2.0.0" not in html
+
+
+def test_site_shows_the_current_version():
+    data = json.loads((ROOT / "docs" / "version.json").read_text(encoding="utf-8"))
+    html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert f">v{data['version']}<" in html and f'"softwareVersion": "{data["version"]}"' in html

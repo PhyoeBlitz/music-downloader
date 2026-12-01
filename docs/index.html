@@ -45,6 +45,7 @@
   "installUrl": "https://github.com/PhyoeBlitz/music-downloader/releases/latest",
   "image": "https://phyoeblitz.github.io/music-downloader/og-image.png",
   "screenshot": "https://phyoeblitz.github.io/music-downloader/screenshot.png",
+  "softwareVersion": "2.0.0",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Windows 10, Windows 11",
   "isAccessibleForFree": true,
@@ -266,6 +267,13 @@
   .skip { position: absolute; left: 12px; top: -60px; z-index: 20; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; }
   .skip:focus { top: 12px; }
   [lang="my"] { font-family: "Myanmar Text", "Noto Sans Myanmar", Padauk, sans-serif; font-weight: inherit; }
+  .version {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg-2); color: var(--muted); font-size: 13px;
+    text-decoration: none; white-space: nowrap;
+  }
+  .version b { color: var(--text); font-weight: 600; }
+  .version:hover { color: var(--text); border-color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 </style>
 </head>
@@ -307,7 +315,8 @@
           View on GitHub
         </a>
       </div>
-      <p class="meta">Windows 10/11 · app + command line · English, 日本語, <span lang="my">မြန်မာ</span> · MIT license</p>
+      <p class="meta"><a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.0.0">Latest: <b data-version>v2.0.0</b> <span data-version-date>· Dec 1, 2026</span></a></p>
+      <p class="meta" style="margin-top:8px">Windows 10/11 · app + command line · English, 日本語, <span lang="my">မြန်မာ</span> · MIT license</p>
     </div>
     <img class="shot" src="screenshot.png" width="820" height="709" fetchpriority="high" alt="The Music Downloader window: song list and output folder pickers, options, Download and Stop buttons, and a log of downloaded songs.">
   </div>
@@ -398,12 +407,12 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
 <section id="download">
   <div class="wrap">
     <h2>Download</h2>
-    <p class="sub">Free for Windows 10 and 11. Choose the way you like.</p>
+    <p class="sub">Free for Windows 10 and 11. Choose the way you like. <a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.0.0">Latest: <b data-version>v2.0.0</b></a></p>
     <div class="install">
       <div class="card">
         <h3>Zip file <span class="tag">recommended</span></h3>
         <ol>
-          <li>Download <a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip"><strong>MusicDownloader-windows.zip</strong></a>.</li>
+          <li>Download <a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip"><strong>MusicDownloader-windows.zip</strong></a> (<span data-version>v2.0.0</span>).</li>
           <li>Right-click the zip → <strong>Properties</strong> → tick <strong>Unblock</strong> → OK. This avoids the “Windows protected your PC” warning.</li>
           <li>Extract it and install FFmpeg (once):</li>
         </ol>
@@ -515,6 +524,23 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
 </footer>
 
 <script>
+  // The release workflow writes version.json next to this page; the numbers in the
+  // HTML above are the fallback if it can't be loaded.
+  fetch("version.json", { cache: "no-cache" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (v) {
+      if (!v || !/^\d+(\.\d+)*$/.test(v.version)) return;
+      document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = "v" + v.version; });
+      document.querySelectorAll("[data-version-link]").forEach(function (el) {
+        if (/^https:\/\/github\.com\//.test(v.url)) el.href = v.url;
+      });
+      var d = v.date && new Date(v.date + "T00:00:00");
+      document.querySelectorAll("[data-version-date]").forEach(function (el) {
+        el.textContent = d && !isNaN(d) ? "· " + d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "";
+      });
+    })
+    .catch(function () {});
+
   document.querySelectorAll(".copy").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var text = btn.previousElementSibling.textContent;

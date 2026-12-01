@@ -96,7 +96,7 @@ jobs:
           python packaging/release_tools.py notes $env:VERSION | Set-Content notes.md -Encoding utf8
           gh release create "${{ github.ref_name }}" MusicDownloader-windows.zip SHA256SUMS.txt --title "${{ github.ref_name }}" --notes-file notes.md
 
-      - name: Update the Scoop manifest on main
+      - name: Update the Scoop manifest and the website's version on main
         if: github.ref_type == 'tag'
         run: |
           git config user.name "github-actions[bot]"
@@ -104,10 +104,11 @@ jobs:
           git fetch origin main
           git switch -c scoop-update origin/main
           python packaging/release_tools.py scoop $env:VERSION MusicDownloader-windows.zip
-          git add bucket/music-downloader.json
+          python packaging/release_tools.py site $env:VERSION
+          git add bucket/music-downloader.json docs/version.json docs/index.html
           git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { "Scoop manifest already up to date"; exit 0 }
-          git commit -m "Scoop: update to v$env:VERSION"
+          if ($LASTEXITCODE -eq 0) { "Already up to date"; exit 0 }
+          git commit -m "Release v$env:VERSION: update Scoop manifest and website version"
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { git pull --rebase origin main; git push origin HEAD:main }
 
