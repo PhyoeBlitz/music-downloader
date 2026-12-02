@@ -54,8 +54,8 @@ jobs:
         run: |
           python packaging/make_version_info.py $env:VERSION MusicDownloader    "Music Downloader (command line)" build/cli_version.txt
           python packaging/make_version_info.py $env:VERSION MusicDownloaderGUI "Music Downloader"                build/gui_version.txt
-          pyinstaller --noconfirm --onefile --console  --name MusicDownloader    --version-file build/cli_version.txt --collect-all yt_dlp_ejs download_music.py
-          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+          pyinstaller --noconfirm --onefile --console  --name MusicDownloader    --version-file build/cli_version.txt --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 
       - name: Smoke test
         run: |

@@ -32,6 +32,13 @@ BROWSERS = ["firefox", "chrome", "edge", "brave", "opera", "vivaldi"]
 QUALITIES = ["128", "192", "256", "320"]
 PROGRESS_RE = re.compile(r"^\[(\d+)/(\d+)\]")
 ISSUES_URL = f"https://github.com/{dm.REPO}/issues/new/choose"
+APP_ID = "PhyoeBlitz.MusicDownloader"
+
+
+def asset_path(name: str) -> Path:
+    """A file from assets/, next to this script or unpacked inside the PyInstaller exe."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / "assets" / name
 
 DEFAULTS = {
     "csv": "", "out": "", "numbering": True, "artwork": True, "workers": 2, "quality": "192",
@@ -182,6 +189,7 @@ class App(BaseTk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
+        self._set_icon()
         self.minsize(880, 680)
         self.settings = load_settings()
         self.t = Translator(self.settings["language"] or detect_language())
@@ -226,6 +234,17 @@ class App(BaseTk):
             self.after(1500, lambda: self._check_updates(quiet=True))
 
     # ---------- layout ----------
+    def _set_icon(self):
+        """The logo in the title bar, the taskbar and every dialog."""
+        self.logo = None
+        try:
+            if sys.platform == "win32":
+                self.iconbitmap(default=str(asset_path("icon.ico")))  # crisp at every size
+            self.logo = tk.PhotoImage(file=str(asset_path("icon.png")))
+            self.iconphoto(True, self.logo)
+        except tk.TclError:  # missing file: keep Tk's default icon
+            pass
+
     def _apply_fonts(self):
         """Burmese needs a font that has Myanmar script; Segoe UI doesn't."""
         import tkinter.font as tkfont
@@ -541,7 +560,7 @@ class App(BaseTk):
         threading.Thread(target=work, daemon=True).start()
 
     def _about(self):
-        messagebox.showinfo(APP_TITLE, self.t("about_text", v=dm.__version__, url=dm.WEBSITE))
+        AboutDialog(self)
 
     # ---------- import ----------
     def _import_dialog(self):
@@ -612,6 +631,34 @@ class App(BaseTk):
 # --------------------------------------------------------------------------
 # Import playlist dialog
 # --------------------------------------------------------------------------
+
+class AboutDialog(tk.Toplevel):
+    """Help > About: the logo, version and a link to the website."""
+
+    def __init__(self, app: App):
+        super().__init__(app)
+        t = app.t
+        self.title(t("about"))
+        self.transient(app)
+        self.resizable(False, False)
+        f = ttk.Frame(self, padding=16)
+        f.pack(fill="both", expand=True)
+        if app.logo:
+            self.logo = app.logo.subsample(2)  # 128 px
+            ttk.Label(f, image=self.logo).grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 16))
+        ttk.Label(f, text=t("about_text", v=dm.__version__, url=dm.WEBSITE), justify="left",
+                  wraplength=460).grid(row=0, column=1, sticky="nw")
+        b = ttk.Frame(f)
+        b.grid(row=1, column=1, sticky="se", pady=(16, 0))
+        ttk.Button(b, text=t("website"), command=lambda: webbrowser.open(dm.WEBSITE)).pack(side="left")
+        ok = ttk.Button(b, text=t("ok"), command=self.destroy)
+        ok.pack(side="left", padx=(8, 0))
+        f.rowconfigure(1, weight=1)
+        self.bind("<Escape>", lambda e: self.destroy())
+        self.bind("<Return>", lambda e: self.destroy())
+        ok.focus_set()
+        self.grab_set()
+
 
 class ImportDialog(tk.Toplevel):
     def __init__(self, app: App):
@@ -898,6 +945,17 @@ def enable_dpi_awareness():
             pass
 
 
+def set_app_id():
+    """Group the window under its own taskbar icon (not Python's) when run as `python gui.py`."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+        except Exception:
+            pass
+
+
 if __name__ == "__main__":
     enable_dpi_awareness()
+    set_app_id()
     App().mainloop()

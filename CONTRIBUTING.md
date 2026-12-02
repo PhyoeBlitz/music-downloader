@@ -79,8 +79,8 @@ Japanese and Burmese texts are very welcome.
 ### Building the exes (optional)
 
 ```powershell
-.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --collect-all yt_dlp_ejs download_music.py
-.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 ```
 
 Every pull request doesn't need this: releases are built by GitHub Actions.

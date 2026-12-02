@@ -3,6 +3,13 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### New
+
+- **App logo.** The exes, the window, the taskbar and *Help → About* now show the Music Downloader
+  logo (the same one as the website) instead of the default icons.
+
 ## [2.0.0] - 2026-12-01
 
 ### New

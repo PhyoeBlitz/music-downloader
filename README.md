@@ -150,8 +150,8 @@ Requires Python 3.11+ (needed by yt-dlp) and FFmpeg on PATH. See [CONTRIBUTING.m
 ### Build the exes
 
 ```powershell
-.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --collect-all yt_dlp_ejs download_music.py
-.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 ```
 
 Releases are built by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`).
