@@ -108,7 +108,7 @@ jobs:
           git add bucket/music-downloader.json docs/version.json docs/index.html
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { "Already up to date"; exit 0 }
-          git commit -m "Release v$env:VERSION: update Scoop manifest and website version"
+          git commit -m "Release v${env:VERSION}: update Scoop manifest and website version"
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { git pull --rebase origin main; git push origin HEAD:main }
 
