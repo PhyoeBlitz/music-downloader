@@ -113,3 +113,23 @@ def test_site_shows_the_current_version():
     data = json.loads((ROOT / "docs" / "version.json").read_text(encoding="utf-8"))
     html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
     assert f">v{data['version']}<" in html and f'"softwareVersion": "{data["version"]}"' in html
+
+
+def test_icon_files_are_committed_and_bundled():
+    ico, png = ROOT / "assets" / "icon.ico", ROOT / "assets" / "icon.png"
+    assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"  # ICO header
+    assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    build = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert build.count("--icon assets/icon.ico") == 2
+    assert '--add-data "assets/icon.ico;assets"' in build and '--add-data "assets/icon.png;assets"' in build
+
+
+def test_update_ships_unreleased_notes(repo):
+    changelog = repo / "CHANGELOG.md"
+    changelog.write_text("# Changelog\n\n## [Unreleased]\n\n- A new logo.\n\n## [1.0.0] - 2026-01-01\n\n- First.\n",
+                         encoding="utf-8")
+    new = update_ytdlp.main(latest=lambda p: "2099.1.1")
+    out = changelog.read_text(encoding="utf-8")
+    assert "Unreleased" not in out
+    section = release_tools.changelog_section(new, out)
+    assert "A new logo." in section and "2099.1.1" in section

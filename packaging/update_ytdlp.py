@@ -65,7 +65,13 @@ def main(dry_run: bool = False, latest=latest_on_pypi):
         text = changelog.read_text(encoding="utf-8")
         today = datetime.date.today().isoformat()
         lines = "\n".join(f"- Update {p} from {old} to {new}." for p, old, new in changes)
-        entry = (f"## [{new_version}] - {today}\n\n"
+        # Changes already merged on main but not released yet ship in this release too.
+        pending = ""
+        m = re.search(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+        if m:
+            pending = m.group(1).strip() + "\n\n"
+            text = text[: m.start()] + text[m.end():]
+        entry = (f"## [{new_version}] - {today}\n\n{pending}"
                  f"Automatic update so downloads keep working after YouTube changes.\n\n{lines}\n\n")
         marker = text.find("\n## [")
         text = text[: marker + 1] + entry + text[marker + 1:] if marker >= 0 else text + "\n" + entry

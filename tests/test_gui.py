@@ -103,3 +103,17 @@ def test_translator_falls_back_to_english():
     assert t("retry", n=3) == "↻  Retry failed (3)"
     assert i18n.Translator("ja")("progress", i=1, n=2) == "2 曲中 1 曲完了"
     assert t("no-such-key") == "no-such-key"
+
+
+def test_window_uses_the_logo():
+    try:
+        root = gui.tk.Tk()
+    except gui.tk.TclError:
+        pytest.skip("no display")
+    try:
+        assert gui.asset_path("icon.png").exists()
+        root.iconbitmap(default=str(gui.asset_path("icon.ico")))
+        logo = gui.tk.PhotoImage(file=str(gui.asset_path("icon.png")))
+        assert (logo.width(), logo.height()) == (256, 256)
+    finally:
+        root.destroy()
