@@ -58,7 +58,9 @@ def test_update_bumps_pin_version_and_changelog(repo, monkeypatch):
 
 def test_release_notes_for_current_version():
     notes = release_tools.release_notes(dm.__version__)
-    assert "Import playlists" in notes or "yt-dlp" in notes
+    section = release_tools.changelog_section(dm.__version__, (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+    assert section, "CHANGELOG.md needs a section for the current version"
+    assert notes.startswith(section)
     assert "Unblock" in notes
 
 
