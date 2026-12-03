@@ -56,7 +56,11 @@ STRINGS = {
         "about": "About",
         "about_text": "Music Downloader {v}\n\nDownloads songs from YouTube / YouTube Music with album covers, "
                       "one folder per category.\n\nFree and open source (MIT License).\n{url}",
-        "update_available": "⬆ Version {v} is available - click here to download it",
+        "update_available": "⬆ Version {v} is available - click here to update",
+        "update_confirm": "Update to version {v} now?\n\nThe app will download it, close and start again.",
+        "update_downloading": "Downloading the update... {p}%",
+        "update_install_failed": "Couldn't update:\n{e}\n\nOpen the download page instead?",
+        "update_busy": "Please wait until the current job finishes (or stop it), then update.",
         "up_to_date": "You have the latest version ({v}).",
         "update_failed": "Couldn't check for updates:\n{e}",
         "choose_csv_first": "Please choose a song list (CSV) first.",
@@ -155,7 +159,11 @@ STRINGS = {
         "about": "バージョン情報",
         "about_text": "Music Downloader {v}\n\nYouTube / YouTube Music の曲をアルバムアート付きで、"
                       "カテゴリごとのフォルダーにダウンロードします。\n\n無料のオープンソースです (MIT ライセンス)。\n{url}",
-        "update_available": "⬆ バージョン {v} が利用できます - ここをクリックしてダウンロード",
+        "update_available": "⬆ バージョン {v} が利用できます - ここをクリックしてアップデート",
+        "update_confirm": "バージョン {v} にアップデートしますか？\n\nダウンロード後、アプリを閉じて再起動します。",
+        "update_downloading": "アップデートをダウンロード中... {p}%",
+        "update_install_failed": "アップデートできませんでした:\n{e}\n\n代わりにダウンロードページを開きますか？",
+        "update_busy": "実行中の処理が終わってから（または停止してから）アップデートしてください。",
         "up_to_date": "最新バージョンです ({v})。",
         "update_failed": "アップデートを確認できませんでした:\n{e}",
         "choose_csv_first": "先に曲リスト (CSV) を選んでください。",
@@ -253,7 +261,11 @@ STRINGS = {
         "about_text": "Music Downloader {v}\n\nYouTube / YouTube Music မှ သီချင်းများကို အယ်လ်ဘမ်ပုံနှင့်တကွ "
                       "အမျိုးအစားအလိုက် ဖိုင်တွဲများထဲသို့ ဒေါင်းလုဒ်လုပ်ပေးသည်။\n\n"
                       "အခမဲ့ open source ဖြစ်သည် (MIT License)။\n{url}",
-        "update_available": "⬆ ဗားရှင်း {v} ရနိုင်ပါပြီ — ဒေါင်းလုဒ်လုပ်ရန် ဤနေရာကို နှိပ်ပါ",
+        "update_available": "⬆ ဗားရှင်း {v} ရနိုင်ပါပြီ — အပ်ဒိတ်လုပ်ရန် ဤနေရာကို နှိပ်ပါ",
+        "update_confirm": "ဗားရှင်း {v} သို့ ယခု အပ်ဒိတ်လုပ်မလား?\n\nအက်ပ်သည် ဒေါင်းလုဒ်လုပ်ပြီး ပိတ်ကာ ပြန်စပါမည်။",
+        "update_downloading": "အပ်ဒိတ်ကို ဒေါင်းလုဒ်လုပ်နေသည်... {p}%",
+        "update_install_failed": "အပ်ဒိတ်လုပ်၍ မရပါ:\n{e}\n\nဒေါင်းလုဒ်စာမျက်နှာကို ဖွင့်မလား?",
+        "update_busy": "လက်ရှိအလုပ် ပြီးသည်အထိ (သို့မဟုတ် ရပ်ပြီးမှ) အပ်ဒိတ်လုပ်ပါ။",
         "up_to_date": "နောက်ဆုံးဗားရှင်း ({v}) ကို သုံးနေပါသည်။",
         "update_failed": "ဗားရှင်းအသစ် စစ်၍မရပါ:\n{e}",
         "choose_csv_first": "သီချင်းစာရင်း (CSV) ကို အရင်ရွေးပါ။",

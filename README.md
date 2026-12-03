@@ -22,7 +22,7 @@ Website: <https://phyoeblitz.github.io/music-downloader/>
 - **Add covers to songs you already downloaded**, without downloading them again
 - **Resumable**: finished songs are skipped; stop any time and continue later
 - **Retry failed songs**: failures are listed in `failed.csv` with the reason and a tip
-- **Built-in song list editor**, drag and drop, remembered settings, log file, update notice
+- **Built-in song list editor**, drag and drop, remembered settings, log file, **one-click updates**
 - **YouTube sign-in** via browser cookies or `cookies.txt` for age-restricted songs
 
 ## Install (Windows 10/11)
@@ -179,6 +179,8 @@ Music (and the thumbnail servers they use) to read playlists and download the so
 If you choose YouTube sign-in, your browser cookies or `cookies.txt` are sent only to YouTube.
 The app also asks GitHub for the latest version number at startup; turn this off with
 **Help → Check for updates at startup** (the command line only checks with `--check-update`).
+When you click the update notice, the new release is downloaded from GitHub (and checked against its
+published SHA-256) or, for Scoop / winget installs, updated with `scoop update` / `winget upgrade`.
 Nothing is collected, stored or sent anywhere else.
 
 ## Disclaimer

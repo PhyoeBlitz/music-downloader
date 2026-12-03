@@ -3,6 +3,15 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### New
+
+- **One-click updates.** Click "Version X is available" and the app downloads the new release, checks
+  it against the release's SHA-256, closes and starts again with the new version. Your song lists and
+  music next to the exe are kept. Installed with Scoop or winget? It runs `scoop update` /
+  `winget upgrade` instead. (Updating *to* this version still needs the zip once, as before.)
+
 ## [2.1.1] - 2026-12-03
 
 ### Fixed

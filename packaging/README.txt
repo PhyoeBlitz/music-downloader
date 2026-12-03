@@ -87,10 +87,14 @@ TROUBLESHOOTING
   --cookies-from-browser firefox.
 * "Sign in to confirm your age": use YouTube sign-in (from browser).
 * "This video is unavailable": the link no longer works; replace it.
-* Downloads suddenly stop working: get the latest version.
+* Downloads suddenly stop working: get the latest version. When the app shows
+  "Version X is available", click it: the app downloads the update, closes
+  and starts again with the new version. Your song lists and music in this
+  folder are kept.
 
 Privacy: the program connects to YouTube to read playlists and download songs,
 and the app asks GitHub for the latest version number at startup (turn this
-off in Help > Check for updates at startup). Nothing else is sent anywhere.
+off in Help > Check for updates at startup). Clicking the update notice
+downloads the new release from GitHub. Nothing else is sent anywhere.
 
 Licenses: LICENSE (MIT) and THIRD-PARTY-NOTICES.txt.
