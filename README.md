@@ -2,11 +2,13 @@
 
 [![CI](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/PhyoeBlitz/music-downloader)](https://github.com/PhyoeBlitz/music-downloader/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/blitz-music-downloader)](https://pypi.org/project/blitz-music-downloader/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/PhyoeBlitz/music-downloader/blob/main/LICENSE)
 
 Download songs from YouTube / YouTube Music as MP3 or M4A files **with album covers**, sorted into
 one folder per artist (or any category you like), from a simple song list. Import a whole playlist
-or album in one step. Comes with a Windows app (English, 日本語, မြန်မာ) and a command-line tool.
+or album in one step. Comes with a Windows app (English, 日本語, မြန်မာ) and a command-line tool;
+with `pip install blitz-music-downloader` it also runs on macOS and Linux.
 Website: <https://phyoeblitz.github.io/music-downloader/>
 
 ![Music Downloader downloading songs](https://raw.githubusercontent.com/PhyoeBlitz/music-downloader/main/docs/demo.gif)
@@ -25,7 +27,9 @@ Website: <https://phyoeblitz.github.io/music-downloader/>
 - **Built-in song list editor**, drag and drop, remembered settings, log file, **one-click updates**
 - **YouTube sign-in** via browser cookies or `cookies.txt` for age-restricted songs
 
-## Install (Windows 10/11)
+## Install
+
+On Windows 10/11 use winget, Scoop or the zip. On any system with Python 3.11+, use pip.
 
 **winget** (installs FFmpeg too; available once the winget listing is approved):
 
