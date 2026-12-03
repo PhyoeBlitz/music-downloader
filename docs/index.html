@@ -47,7 +47,7 @@
   "screenshot": "https://phyoeblitz.github.io/music-downloader/screenshot.png",
   "softwareVersion": "2.2.0",
   "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Windows 10, Windows 11",
+  "operatingSystem": "Windows 10, Windows 11, macOS, Linux",
   "isAccessibleForFree": true,
   "license": "https://opensource.org/licenses/MIT",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -223,6 +223,7 @@
   /* Install options */
   .install { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   .install > .card:first-child { grid-row: span 2; }
+  .install > .card.wide { grid-column: 1 / -1; }
   @media (max-width: 900px) { .install { grid-template-columns: 1fr; } }
   .install .card h3 { margin-top: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tag {
@@ -407,7 +408,7 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
 <section id="download">
   <div class="wrap">
     <h2>Download</h2>
-    <p class="sub">Free for Windows 10 and 11. Choose the way you like. <a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.2.0">Latest: <b data-version>v2.2.0</b></a></p>
+    <p class="sub">Free for Windows 10 and 11, and for macOS and Linux with pip. Choose the way you like. <a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.2.0">Latest: <b data-version>v2.2.0</b></a></p>
     <div class="install">
       <div class="card">
         <h3>Zip file <span class="tag">recommended</span></h3>
@@ -433,9 +434,14 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
         <div class="cmd"><code>scoop bucket add music-downloader https://github.com/PhyoeBlitz/music-downloader</code><button class="copy" type="button">Copy</button></div>
         <div class="cmd"><code>scoop install music-downloader</code><button class="copy" type="button">Copy</button></div>
       </div>
+      <div class="card wide">
+        <h3>pip <span class="tag">Windows, macOS, Linux</span></h3>
+        <p style="color:var(--muted);margin:12px 0 0">For <a href="https://www.python.org/downloads/">Python</a> 3.11 or newer, from <a href="https://pypi.org/project/blitz-music-downloader/">PyPI</a>. Install FFmpeg yourself (<code>winget install Gyan.FFmpeg</code>, <code>brew install ffmpeg</code> or <code>sudo apt install ffmpeg</code>).</p>
+        <div class="cmd"><code>pip install blitz-music-downloader</code><button class="copy" type="button">Copy</button></div>
+        <div class="cmd"><code>music-downloader-gui</code><button class="copy" type="button">Copy</button></div>
+      </div>
     </div>
-    <p class="meta" style="margin-top:22px">Have Python 3.11+? <code>pip install blitz-music-downloader</code>, then run <code>music-downloader-gui</code> (also on macOS and Linux; install FFmpeg yourself).</p>
-    <p class="meta" style="margin-top:8px">Optional: install <a href="https://nodejs.org">Node.js</a> for more reliable YouTube downloads. Older versions are on the <a href="https://github.com/PhyoeBlitz/music-downloader/releases">releases page</a>.</p>
+    <p class="meta" style="margin-top:22px">Optional: install <a href="https://nodejs.org">Node.js</a> for more reliable YouTube downloads. Older versions are on the <a href="https://github.com/PhyoeBlitz/music-downloader/releases">releases page</a>.</p>
   </div>
 </section>
 
@@ -506,7 +512,7 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
     </details>
     <details>
       <summary>Downloads suddenly stopped working.</summary>
-      <p>YouTube changes often. A new release with an updated yt-dlp is published automatically whenever yt-dlp is updated, and the app tells you when one is available: click the notice and it updates itself and restarts. Or get the <a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest">latest release</a>, or run <code>scoop update music-downloader</code> / <code>winget upgrade PhyoeBlitz.MusicDownloader</code>.</p>
+      <p>YouTube changes often. A new release with an updated yt-dlp is published automatically whenever yt-dlp is updated, and the app tells you when one is available: click the notice and it updates itself and restarts. Or get the <a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest">latest release</a>, or run <code>scoop update music-downloader</code> / <code>winget upgrade PhyoeBlitz.MusicDownloader</code> / <code>pip install --upgrade blitz-music-downloader</code>.</p>
     </details>
     <details>
       <summary>Does it collect any data?</summary>
