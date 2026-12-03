@@ -38,11 +38,12 @@ def test_cover_is_square_and_tags_are_written(tmp_path, thumbnail, ext, codec):
     ffmpeg("-f", "lavfi", "-i", "sine=d=1", "-c:a", codec, str(audio))
     assert not dm.has_artwork(audio)
 
-    dm.finalize_file(audio, tags={"title": "Duality", "track": "3", "artist": "Slipknot"}, thumbnail=thumbnail)
+    dm.finalize_file(audio, tags={"title": "Duality", "track": "3", "artist": "Slipknot, Guest",
+                                 "album_artist": "Slipknot"}, thumbnail=thumbnail)
     cover = [s for s in probe(audio)["streams"] if s["disposition"]["attached_pic"]]
     assert cover and cover[0]["width"] == cover[0]["height"] == 360
     tags = tags_of(audio)
-    assert tags["title"] == "Duality" and tags["artist"] == "Slipknot" and tags["track"].startswith("3")
+    assert tags["title"] == "Duality" and tags["artist"] == "Slipknot, Guest" and tags["album_artist"] == "Slipknot" and tags["track"].startswith("3")
 
     # A tags-only pass keeps the existing cover.
     dm.finalize_file(audio, tags={"title": "Changed"})

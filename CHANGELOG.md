@@ -3,6 +3,15 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### Fixed
+
+- **Songs with featured artists stay under the main artist.** The Album Artist tag is now set to the
+  main artist ("SNARE" for "SNARE, Sai Sai Kham Leng"), so Apple Music, iTunes and other players no
+  longer create a separate artist for each combination. The Artist tag and the "(feat. …)" in the
+  title are kept.
+
 ## [2.1.0] - 2026-12-02
 
 ### New

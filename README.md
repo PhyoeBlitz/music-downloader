@@ -118,7 +118,7 @@ MusicDownloader.exe -h                                               # all optio
 | `--no-numbering` | Save as `Song.mp3` instead of `01_Song_0001.mp3` |
 | `--no-artwork` | Don't embed album covers |
 | `--youtube-tags` | Keep YouTube's title in the tags instead of the CSV name and track number |
-| `--artist-from-category` | Write the category as the artist and album artist |
+| `--artist-from-category` | Write the category as the artist and album artist (by default the album artist is the song's main artist) |
 | `--workers N` | Songs downloaded in parallel (default 2, keep it low) |
 | `--cookies-from-browser BROWSER` | Use your browser's YouTube sign-in (`firefox`, `chrome`, `edge`, …) |
 | `--cookies FILE` | Use an exported `cookies.txt` |

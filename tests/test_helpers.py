@@ -118,3 +118,14 @@ def test_failed_report_written_and_removed(tmp_path):
     assert dm.write_failed_report(tmp_path, []) is None
     assert not path.exists()
     assert dm.count_failed(tmp_path) == 0
+
+
+@pytest.mark.parametrize("info,expected", [
+    ({"artists": ["SNARE", "Sai Sai Kham Leng"], "artist": "SNARE, Sai Sai Kham Leng"}, "SNARE"),
+    ({"artists": ["Tyler, The Creator"], "artist": "Tyler, The Creator"}, "Tyler, The Creator"),
+    ({"artist": "Tyler, The Creator"}, "Tyler, The Creator"),  # no list: don't split on commas
+    ({"artists": [], "artist": None}, ""),
+    ({}, ""),
+])
+def test_main_artist(info, expected):
+    assert dm.main_artist(info) == expected
