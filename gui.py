@@ -19,6 +19,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import download_music as dm
+import updater
 from i18n import LANGUAGES, Translator, detect_language
 
 try:  # drag and drop (optional: the app works without it)
@@ -198,6 +199,7 @@ class App(BaseTk):
         self.worker = None
         self.after_job = None
         self.update_url = self.update_version = None
+        self.updating = False
         self.log_text = []  # (text, tag) kept across language switches
 
         # Route all output (ours and yt-dlp's) into the log box. In the
@@ -232,6 +234,7 @@ class App(BaseTk):
         self.after(100, self._poll)
         if self.check_updates_var.get():
             self.after(1500, lambda: self._check_updates(quiet=True))
+        self.after(20000, updater.cleanup)  # leftovers of the last update (its script is long done)
 
     # ---------- layout ----------
     def _set_icon(self):
@@ -360,7 +363,7 @@ class App(BaseTk):
 
         self.update_label = tk.Label(root, text="", fg="#0a58ca", cursor="hand2")
         self.update_label.grid(row=8, column=0, columnspan=3, sticky="w", padx=8)
-        self.update_label.bind("<Button-1>", lambda e: self.update_url and webbrowser.open(self.update_url))
+        self.update_label.bind("<Button-1>", lambda e: self._update_now())
         if self.update_url:
             self.update_label.configure(text=t("update_available", v=self.update_version))
 
@@ -514,6 +517,8 @@ class App(BaseTk):
 
     def run_job(self, argv, title, after=None):
         """Run download_music.main(argv) in a background thread."""
+        if self.updating:  # the app is about to restart into the new version
+            return
         dm.STOP.clear()
         self.after_job = after
         self.progress.configure(value=0, maximum=1)
@@ -557,6 +562,34 @@ class App(BaseTk):
                 self.q.put(("update", (dm.check_for_update(), quiet)))
             except Exception as e:
                 self.q.put(("update_error", (str(e), quiet)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_now(self):
+        """Clicking "Version X is available": install it, or open the download page."""
+        t = self.t
+        if not self.update_version or self.updating:
+            return
+        if updater.install_kind() == "source":
+            webbrowser.open(self.update_url)
+            return
+        if self._busy():
+            messagebox.showinfo(APP_TITLE, t("update_busy"))
+            return
+        if not messagebox.askyesno(APP_TITLE, t("update_confirm", v=self.update_version)):
+            return
+        self.updating = True
+        self.status_var.set(t("update_downloading", p=0))
+
+        def progress(done, total):
+            if total:
+                self.q.put(("update_progress", (done, total)))
+
+        def work():
+            try:
+                updater.start_update(self.update_version, progress)
+                self.q.put(("update_started", None))
+            except Exception as e:
+                self.q.put(("update_install_error", str(e)))
         threading.Thread(target=work, daemon=True).start()
 
     def _about(self):
@@ -610,6 +643,21 @@ class App(BaseTk):
                         self.update_label.configure(text=t("update_available", v=update[0]))
                     elif not quiet:
                         messagebox.showinfo(APP_TITLE, t("up_to_date", v=dm.__version__))
+                elif kind == "update_progress":
+                    done, total = payload
+                    self.progress.configure(value=done, maximum=total)
+                    self.status_var.set(t("update_downloading", p=done * 100 // total))
+                elif kind == "update_started":
+                    # The update script is waiting for this process to end.
+                    self._save()
+                    self.destroy()
+                    os._exit(0)
+                elif kind == "update_install_error":
+                    self.updating = False
+                    self.progress.configure(value=0)
+                    self.status_var.set("")
+                    if messagebox.askyesno(APP_TITLE, t("update_install_failed", e=payload)):
+                        webbrowser.open(self.update_url)
                 elif kind == "update_error":
                     error, quiet = payload
                     if not quiet:
