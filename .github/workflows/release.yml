@@ -94,7 +94,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python packaging/release_tools.py notes $env:VERSION | Set-Content notes.md -Encoding utf8
-          gh release create "${{ github.ref_name }}" MusicDownloader-windows.zip SHA256SUMS.txt --title "${{ github.ref_name }}" --notes-file notes.md
+          # A release made by hand on GitHub (for this tag) gets the files and notes added to it.
+          gh release view "${{ github.ref_name }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "${{ github.ref_name }}" MusicDownloader-windows.zip SHA256SUMS.txt --clobber
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            gh release edit "${{ github.ref_name }}" --title "${{ github.ref_name }}" --notes-file notes.md
+          } else {
+            gh release create "${{ github.ref_name }}" MusicDownloader-windows.zip SHA256SUMS.txt --title "${{ github.ref_name }}" --notes-file notes.md
+          }
 
       - name: Update the Scoop manifest and the website's version on main
         if: github.ref_type == 'tag'
