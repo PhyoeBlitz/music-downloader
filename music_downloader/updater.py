@@ -9,7 +9,7 @@ How it works, by the way the app was installed:
   (song lists, music) are left alone.
 - Scoop / winget: the script runs `scoop update` / `winget upgrade` instead, so the package
   manager keeps track of the version.
-- pip (Windows): the script runs `python -m pip install --upgrade music-downloader` with the
+- pip (Windows): the script runs `python -m pip install --upgrade blitz-music-downloader` with the
   same Python the app runs on.
 - Run from source (python gui.py), or pip on macOS/Linux: not updated here; the app opens the
   download page.
@@ -30,7 +30,7 @@ ZIP_NAME = "MusicDownloader-windows.zip"
 SUMS_NAME = "SHA256SUMS.txt"
 GUI_EXE = "MusicDownloaderGUI.exe"
 SCOOP_APP = "music-downloader"
-PIP_NAME = "music-downloader"
+PIP_NAME = "blitz-music-downloader"  # "music-downloader" was already taken on PyPI
 WINGET_ID = "PhyoeBlitz.MusicDownloader"
 WORK_DIR = Path(tempfile.gettempdir()) / "MusicDownloader-update"
 

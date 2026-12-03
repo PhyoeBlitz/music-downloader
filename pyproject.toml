@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "music-downloader"
+name = "blitz-music-downloader"  # "music-downloader" is taken on PyPI; the commands keep that name
 dynamic = ["version"]
 description = "Download YouTube Music songs as MP3/M4A with album covers, one folder per artist, from a CSV list."
 readme = "README.md"

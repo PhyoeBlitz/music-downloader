@@ -120,7 +120,7 @@ jobs:
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { git pull --rebase origin main; git push origin HEAD:main }
 
-  # Uploads the package to PyPI (pip install music-downloader). No password or token: PyPI trusts
+  # Uploads the package to PyPI (pip install blitz-music-downloader). No password or token: PyPI trusts
   # this workflow through "trusted publishing" (pypi.org > project > Publishing: repository
   # PhyoeBlitz/music-downloader, workflow release.yml, environment pypi).
   pypi:
@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/music-downloader/
+      url: https://pypi.org/project/blitz-music-downloader/
     permissions:
       id-token: write
     steps:

@@ -7,7 +7,7 @@ Patch releases that only update yt-dlp are published automatically.
 
 ### New
 
-- **Install with pip:** `pip install music-downloader`, then run `music-downloader-gui` (app) or
+- **Install with pip:** `pip install blitz-music-downloader`, then run `music-downloader-gui` (app) or
   `music-downloader` (command line). Works on macOS and Linux too (FFmpeg not included). Clicking the
   update notice on Windows runs `pip install --upgrade` and restarts the app.
 

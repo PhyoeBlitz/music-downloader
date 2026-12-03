@@ -34,7 +34,7 @@ Other modes (no downloading):
     --rename plain|numbered, --add-artwork   fix files that already exist
     --check-update, --version
 
-Install: pip install music-downloader (or, in a source checkout, pip install -r
+Install: pip install blitz-music-downloader (or, in a source checkout, pip install -r
 requirements.txt), and FFmpeg (ffmpeg + ffprobe) on PATH or next to the program.
 """
 

@@ -47,7 +47,7 @@ With winget or Scoop, open a new terminal and run `music-downloader-gui` (app) o
 `winget install Gyan.FFmpeg`, `brew install ffmpeg` or `sudo apt install ffmpeg`):
 
 ```powershell
-pip install music-downloader
+pip install blitz-music-downloader
 music-downloader-gui
 ```
 

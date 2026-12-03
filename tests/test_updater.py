@@ -110,7 +110,7 @@ def test_scripts_for_package_managers(tmp_path):
     pip = updater.write_script("pip", [123], python=tmp_path / "py 100%" / "python.exe", work=tmp_path,
                                relaunch=[tmp_path / "pythonw.exe", "-m", "music_downloader.gui"]).read_text("utf-8")
     python = str(tmp_path / "py 100%" / "python.exe").replace("%", "%%")
-    assert f'"{python}" -m pip install --upgrade music-downloader' in pip
+    assert f'"{python}" -m pip install --upgrade blitz-music-downloader' in pip
     assert f'start "" "{tmp_path / "pythonw.exe"}" "-m" "music_downloader.gui"' in pip
 
 

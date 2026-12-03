@@ -155,3 +155,5 @@ def test_pyproject_minimums_match_the_pins():
             assert minimums.get(name) == version, f"pyproject.toml should require {name}>={version}"
     assert project["scripts"]["music-downloader"] == "music_downloader.download_music:main"
     assert project["gui-scripts"]["music-downloader-gui"] == "music_downloader.gui:main"
+    from music_downloader import updater
+    assert project["name"] == updater.PIP_NAME, "the one-click update must upgrade the package PyPI knows"
