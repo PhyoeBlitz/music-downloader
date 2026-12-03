@@ -9,7 +9,10 @@ How it works, by the way the app was installed:
   (song lists, music) are left alone.
 - Scoop / winget: the script runs `scoop update` / `winget upgrade` instead, so the package
   manager keeps track of the version.
-- Run from source (python gui.py): not updated here; the app opens the download page.
+- pip (Windows): the script runs `python -m pip install --upgrade music-downloader` with the
+  same Python the app runs on.
+- Run from source (python gui.py), or pip on macOS/Linux: not updated here; the app opens the
+  download page.
 """
 
 import hashlib
@@ -21,12 +24,13 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-import download_music as dm
+from . import download_music as dm
 
 ZIP_NAME = "MusicDownloader-windows.zip"
 SUMS_NAME = "SHA256SUMS.txt"
 GUI_EXE = "MusicDownloaderGUI.exe"
 SCOOP_APP = "music-downloader"
+PIP_NAME = "music-downloader"
 WINGET_ID = "PhyoeBlitz.MusicDownloader"
 WORK_DIR = Path(tempfile.gettempdir()) / "MusicDownloader-update"
 
@@ -35,9 +39,12 @@ class UpdateError(Exception):
     pass
 
 
-def install_kind(exe=None, frozen=None) -> str:
-    """'source', 'scoop', 'winget' or 'zip'."""
+def install_kind(exe=None, frozen=None, module_file=None, platform=None) -> str:
+    """'source', 'pip', 'scoop', 'winget' or 'zip'."""
     if not (getattr(sys, "frozen", False) if frozen is None else frozen):
+        parts = {p.lower() for p in Path(module_file or __file__).resolve().parts}
+        if (platform or sys.platform) == "win32" and parts & {"site-packages", "dist-packages"}:
+            return "pip"
         return "source"
     path = str(exe or sys.executable).replace("/", "\\").lower()
     if f"\\scoop\\apps\\{SCOOP_APP}\\" in path:
@@ -140,9 +147,22 @@ def wait_pids() -> list:
     return pids
 
 
-def write_script(kind: str, pids, install_dir: Path = None, files: Path = None, relaunch: Path = None,
-                 work: Path = WORK_DIR, max_wait: int = 60) -> Path:
-    """The batch script that finishes the update once the app has exited."""
+def pip_commands(python=None):
+    """(console Python for pip, the command that starts the app again) for a pip install."""
+    python = Path(python or sys.executable)
+    console = python.with_name("python.exe") if python.name.lower() == "pythonw.exe" else python
+    windowed = python.with_name("pythonw.exe")
+    if not windowed.exists():
+        windowed = python
+    return console, [windowed, "-m", "music_downloader.gui"]
+
+
+def write_script(kind: str, pids, install_dir: Path = None, files: Path = None, relaunch=None,
+                 work: Path = WORK_DIR, max_wait: int = 60, python: Path = None) -> Path:
+    """The batch script that finishes the update once the app has exited.
+
+    `relaunch` is the exe to start afterwards, or a command as a list.
+    """
     # Windows' own tools by full path: a "find" from Git or MSYS earlier in PATH behaves differently.
     sys32 = "%SystemRoot%\\System32\\"
     lines = ["@echo off", f"{sys32}chcp.com 65001 >nul"]
@@ -160,13 +180,18 @@ def write_script(kind: str, pids, install_dir: Path = None, files: Path = None, 
                      "/NFL /NDL /NJH /NJS /NP >nul")
     elif kind == "scoop":
         lines += ["echo Updating Music Downloader with Scoop...", f"call scoop update {SCOOP_APP}"]
+    elif kind == "pip":
+        # The music-downloader-gui.exe launcher ends just after Python does; give it a moment.
+        lines += [f"{sys32}ping.exe -n 3 127.0.0.1 >nul", "echo Updating Music Downloader with pip...",
+                  f"{_q(python)} -m pip install --upgrade {PIP_NAME} || pause"]
     elif kind == "winget":
         lines += ["echo Updating Music Downloader with winget...",
                   f"winget upgrade --id {WINGET_ID} --exact --accept-source-agreements --accept-package-agreements"]
     else:
         raise ValueError(kind)
     if relaunch:
-        lines.append(f'start "" {_q(relaunch)}')
+        command = relaunch if isinstance(relaunch, (list, tuple)) else [relaunch]
+        lines.append('start "" ' + " ".join(_q(a) for a in command))
     work.mkdir(parents=True, exist_ok=True)
     script = work / "update.cmd"
     script.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))  # exact CRLF, no BOM
@@ -193,7 +218,10 @@ def start_update(version: str, progress=None) -> str:
     if kind == "source":
         raise UpdateError("running from source")
     exe = Path(sys.executable)
-    if kind == "zip":
+    if kind == "pip":
+        python, relaunch = pip_commands()
+        script = write_script(kind, wait_pids(), relaunch=relaunch, python=python)
+    elif kind == "zip":
         check_writable(exe.parent)
         files = download_release(version, progress=progress)
         script = write_script(kind, wait_pids(), install_dir=exe.parent, files=files, relaunch=exe)

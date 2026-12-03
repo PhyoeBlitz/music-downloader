@@ -1,10 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "music-downloader"
 dynamic = ["version"]
 description = "Download YouTube Music songs as MP3/M4A with album covers, one folder per artist, from a CSV list."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "PhyoeBlitz" }]
 requires-python = ">=3.11"
+keywords = ["youtube-music", "music", "downloader", "mp3", "m4a", "yt-dlp", "album-art"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+# Minimum versions; requirements.txt pins the exact ones the exes are built with.
+# The weekly "Update yt-dlp" workflow raises these together with the pins.
+dependencies = [
+  "yt-dlp>=2026.11.23",
+  "yt-dlp-ejs>=0.8.0",
+  "tkinterdnd2>=0.7.0",
+]
+
+[project.urls]
+Homepage = "https://phyoeblitz.github.io/music-downloader/"
+Source = "https://github.com/PhyoeBlitz/music-downloader"
+Issues = "https://github.com/PhyoeBlitz/music-downloader/issues"
+Changelog = "https://github.com/PhyoeBlitz/music-downloader/blob/main/CHANGELOG.md"
+
+[project.scripts]
+music-downloader = "music_downloader.download_music:main"
+
+[project.gui-scripts]
+music-downloader-gui = "music_downloader.gui:main"
+
+[tool.setuptools]
+packages = ["music_downloader", "music_downloader.assets"]
+
+[tool.setuptools.package-data]
+"music_downloader.assets" = ["*.ico", "*.png"]
+
+[tool.setuptools.dynamic]
+version = { attr = "music_downloader.download_music.__version__" }
 
 [tool.ruff]
 line-length = 110

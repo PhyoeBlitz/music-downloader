@@ -1,6 +1,6 @@
 import csv
 
-import download_music as dm
+from music_downloader import download_music as dm
 
 
 class FakeYDL:

@@ -37,3 +37,4 @@ desktop.ini
 # Run output
 failed.csv
 music-downloader.log
+*.egg-info/

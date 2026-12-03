@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-import updater
+from music_downloader import updater
 
 
 @pytest.mark.parametrize("exe,frozen,expected", [
@@ -19,7 +19,23 @@ import updater
      True, "winget"),
 ])
 def test_install_kind(exe, frozen, expected):
-    assert updater.install_kind(exe, frozen) == expected
+    source = r"C:\src\music-downloader\music_downloader\updater.py"
+    assert updater.install_kind(exe, frozen, module_file=source, platform="win32") == expected
+
+
+def test_install_kind_pip():
+    installed = r"C:\Users\me\AppData\Local\Programs\Python\Python313\Lib\site-packages\music_downloader\updater.py"
+    assert updater.install_kind(frozen=False, module_file=installed, platform="win32") == "pip"
+    # no batch script outside Windows: the app opens the download page instead
+    assert updater.install_kind(frozen=False, module_file=installed, platform="linux") == "source"
+
+
+def test_pip_commands(tmp_path):
+    (tmp_path / "python.exe").write_text("")
+    (tmp_path / "pythonw.exe").write_text("")
+    console, relaunch = updater.pip_commands(tmp_path / "pythonw.exe")
+    assert console == tmp_path / "python.exe"
+    assert relaunch == [tmp_path / "pythonw.exe", "-m", "music_downloader.gui"]
 
 
 def test_relaunch_path_uses_scoops_current_folder():
@@ -91,6 +107,11 @@ def test_scripts_for_package_managers(tmp_path):
     assert "scoop update music-downloader" in scoop and 'start ""' in scoop
     winget = updater.write_script("winget", [123], work=tmp_path).read_text("utf-8")
     assert "winget upgrade --id PhyoeBlitz.MusicDownloader" in winget
+    pip = updater.write_script("pip", [123], python=tmp_path / "py 100%" / "python.exe", work=tmp_path,
+                               relaunch=[tmp_path / "pythonw.exe", "-m", "music_downloader.gui"]).read_text("utf-8")
+    python = str(tmp_path / "py 100%" / "python.exe").replace("%", "%%")
+    assert f'"{python}" -m pip install --upgrade music-downloader' in pip
+    assert f'start "" "{tmp_path / "pythonw.exe"}" "-m" "music_downloader.gui"' in pip
 
 
 def test_check_writable(tmp_path):

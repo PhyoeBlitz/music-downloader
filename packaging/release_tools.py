@@ -23,7 +23,7 @@ FOOTER = """
 ---
 
 **Download:** `MusicDownloader-windows.zip` below (app + command line). FFmpeg is required, see README.txt inside.
-Or install with `winget install PhyoeBlitz.MusicDownloader` / Scoop (see the README).
+Or install with `winget install PhyoeBlitz.MusicDownloader` / Scoop / `pip install music-downloader` (see the README).
 
 The exes aren't code-signed. To avoid the "Windows protected your PC" warning, right-click the zip,
 choose Properties, tick **Unblock**, click OK, then extract it. `SHA256SUMS.txt` lists the zip's checksum.
@@ -79,7 +79,7 @@ def update_site(version: str, date=None, docs: Path = None):
 
 
 def check_version(version: str):
-    source = (ROOT / "download_music.py").read_text(encoding="utf-8")
+    source = (ROOT / "music_downloader" / "download_music.py").read_text(encoding="utf-8")
     current = re.search(r'^__version__ = "([^"]+)"', source, re.M).group(1)
     if current != version:
         sys.exit(f"Tag says {version} but download_music.__version__ is {current}. Update __version__ first.")

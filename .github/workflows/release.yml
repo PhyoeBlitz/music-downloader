@@ -2,8 +2,8 @@ name: Build and release
 
 # Push a tag like v2.0.0 to test, build the Windows exes and publish a GitHub
 # release (notes come from CHANGELOG.md). The tag must match __version__ in
-# download_music.py. After publishing, the Scoop manifest on main is updated and
-# the new version is sent to winget.
+# music_downloader/download_music.py. After publishing, the Scoop manifest on main is
+# updated, the package is uploaded to PyPI and the new version is sent to winget.
 # "Run workflow" (manual) builds the exes as a downloadable artifact only.
 on:
   push:
@@ -54,8 +54,8 @@ jobs:
         run: |
           python packaging/make_version_info.py $env:VERSION MusicDownloader    "Music Downloader (command line)" build/cli_version.txt
           python packaging/make_version_info.py $env:VERSION MusicDownloaderGUI "Music Downloader"                build/gui_version.txt
-          pyinstaller --noconfirm --onefile --console  --name MusicDownloader    --version-file build/cli_version.txt --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
-          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+          pyinstaller --noconfirm --onefile --console  --name MusicDownloader    --version-file build/cli_version.txt --icon music_downloader/assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+          pyinstaller --noconfirm --onefile --windowed --name MusicDownloaderGUI --version-file build/gui_version.txt --icon music_downloader/assets/icon.ico --add-data "music_downloader/assets/icon.ico;music_downloader/assets" --add-data "music_downloader/assets/icon.png;music_downloader/assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 
       - name: Smoke test
         run: |
@@ -119,6 +119,36 @@ jobs:
           git commit -m "Release v${env:VERSION}: update Scoop manifest and website version"
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { git pull --rebase origin main; git push origin HEAD:main }
+
+  # Uploads the package to PyPI (pip install music-downloader). No password or token: PyPI trusts
+  # this workflow through "trusted publishing" (pypi.org > project > Publishing: repository
+  # PhyoeBlitz/music-downloader, workflow release.yml, environment pypi).
+  pypi:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/music-downloader/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Build
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true  # re-running a release doesn't fail on files already uploaded
 
   # Sends the new version to winget (microsoft/winget-pkgs) as a pull request.
   # Turns on once the WINGET_TOKEN secret exists; see packaging/winget/README.md.

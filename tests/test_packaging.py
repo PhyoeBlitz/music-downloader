@@ -11,13 +11,14 @@ sys.path.insert(0, str(ROOT / "packaging"))
 import release_tools  # noqa: E402
 import update_ytdlp  # noqa: E402
 
-import download_music as dm  # noqa: E402
+from music_downloader import download_music as dm  # noqa: E402
 
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     """A copy of the files the scripts edit, so tests never touch the real repo."""
-    for name in ("requirements.txt", "download_music.py", "CHANGELOG.md"):
+    (tmp_path / "music_downloader").mkdir()
+    for name in ("requirements.txt", "pyproject.toml", "music_downloader/download_music.py", "CHANGELOG.md"):
         shutil.copy(ROOT / name, tmp_path / name)
     (tmp_path / "bucket").mkdir()
     shutil.copy(ROOT / "bucket" / "music-downloader.json", tmp_path / "bucket" / "music-downloader.json")
@@ -48,7 +49,9 @@ def test_update_bumps_pin_version_and_changelog(repo, monkeypatch):
     expected = update_ytdlp.bump_patch(dm.__version__)
     assert new == expected
     assert "yt-dlp==2099.1.1" in (repo / "requirements.txt").read_text(encoding="utf-8")
-    assert f'__version__ = "{expected}"' in (repo / "download_music.py").read_text(encoding="utf-8")
+    assert f'__version__ = "{expected}"' in (repo / "music_downloader" / "download_music.py").read_text(encoding="utf-8")
+    pyproject = (repo / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"yt-dlp>=2099.1.1"' in pyproject and '"yt-dlp-ejs>=' in pyproject
     changelog = (repo / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.index(f"## [{expected}]") < changelog.index(f"## [{dm.__version__}]")
     assert out.read_text(encoding="utf-8") == f"new_version={expected}\n"
@@ -118,12 +121,15 @@ def test_site_shows_the_current_version():
 
 
 def test_icon_files_are_committed_and_bundled():
-    ico, png = ROOT / "assets" / "icon.ico", ROOT / "assets" / "icon.png"
+    ico, png = ROOT / "music_downloader" / "assets" / "icon.ico", ROOT / "music_downloader" / "assets" / "icon.png"
     assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"  # ICO header
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     build = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert build.count("--icon assets/icon.ico") == 2
-    assert '--add-data "assets/icon.ico;assets"' in build and '--add-data "assets/icon.png;assets"' in build
+    assert build.count("--icon music_downloader/assets/icon.ico") == 2
+    for name in ("icon.ico", "icon.png"):
+        assert f'--add-data "music_downloader/assets/{name};music_downloader/assets"' in build
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"music_downloader.assets" = ["*.ico", "*.png"]' in pyproject
 
 
 def test_update_ships_unreleased_notes(repo):
@@ -135,3 +141,17 @@ def test_update_ships_unreleased_notes(repo):
     assert "Unreleased" not in out
     section = release_tools.changelog_section(new, out)
     assert "A new logo." in section and "2099.1.1" in section
+
+
+def test_pyproject_minimums_match_the_pins():
+    """pip users get (at least) the yt-dlp the exes are built with."""
+    import tomllib
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    minimums = dict(d.split(">=") for d in project["dependencies"])
+    req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    for line in req.splitlines():
+        if "==" in line and not line.startswith("#"):
+            name, version = line.split("==")
+            assert minimums.get(name) == version, f"pyproject.toml should require {name}>={version}"
+    assert project["scripts"]["music-downloader"] == "music_downloader.download_music:main"
+    assert project["gui-scripts"]["music-downloader-gui"] == "music_downloader.gui:main"

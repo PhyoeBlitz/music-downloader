@@ -3,7 +3,8 @@
 Used by .github/workflows/update-ytdlp.yml. When PyPI has a newer version than
 the one pinned in requirements.txt, this script:
   - updates the pins in requirements.txt,
-  - bumps the patch number of __version__ in download_music.py (2.0.0 -> 2.0.1),
+  - raises the minimum versions in pyproject.toml to match (so `pip install --upgrade` gets them),
+  - bumps the patch number of __version__ in music_downloader/download_music.py (2.0.0 -> 2.0.1),
   - adds an entry at the top of CHANGELOG.md,
 and prints the new version (also written to $GITHUB_OUTPUT as new_version=...).
 Prints nothing and changes nothing when everything is up to date.
@@ -52,13 +53,18 @@ def main(dry_run: bool = False, latest=latest_on_pypi):
     if not changes:
         return None
 
-    dm_path = ROOT / "download_music.py"
+    dm_path = ROOT / "music_downloader" / "download_music.py"
+    pyproject_path = ROOT / "pyproject.toml"
+    pyproject = pyproject_path.read_text(encoding="utf-8")
+    for package, _old, new in changes:
+        pyproject = re.sub(rf'"{re.escape(package)}>=[^"]*"', f'"{package}>={new}"', pyproject)
     source = dm_path.read_text(encoding="utf-8")
     old_version = re.search(r'^__version__ = "([^"]+)"', source, re.M).group(1)
     new_version = bump_patch(old_version)
 
     if not dry_run:
         req_path.write_text(requirements, encoding="utf-8")
+        pyproject_path.write_text(pyproject, encoding="utf-8")
         dm_path.write_text(source.replace(f'__version__ = "{old_version}"', f'__version__ = "{new_version}"', 1),
                            encoding="utf-8")
         changelog = ROOT / "CHANGELOG.md"

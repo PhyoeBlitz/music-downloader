@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-import download_music as dm
+from music_downloader import download_music as dm
 
 pytestmark = pytest.mark.skipif(not (dm.tool_path("ffmpeg") and dm.tool_path("ffprobe")),
                                 reason="ffmpeg/ffprobe not installed")

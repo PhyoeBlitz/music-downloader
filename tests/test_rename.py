@@ -1,4 +1,4 @@
-import download_music as dm
+from music_downloader import download_music as dm
 
 URL1 = "https://music.youtube.com/watch?v=B2lmOei7qfk"
 URL2 = "https://music.youtube.com/watch?v=-XlW-cyAdiw"

@@ -4,8 +4,7 @@ import queue
 import pytest
 
 tk = pytest.importorskip("tkinter")
-import gui  # noqa: E402
-import i18n  # noqa: E402
+from music_downloader import gui, i18n  # noqa: E402
 
 BASE = {
     "csv": "list.csv", "out": "D:/Music", "numbering": True, "artwork": True, "workers": 2,

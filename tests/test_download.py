@@ -1,7 +1,7 @@
 """download_song() with yt-dlp and ffmpeg replaced: which tags reach the file."""
 import pytest
 
-import download_music as dm
+from music_downloader import download_music as dm
 
 URL = "https://music.youtube.com/watch?v=oIYUdACvFz4"
 
