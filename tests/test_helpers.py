@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-import download_music as dm
+from music_downloader import download_music as dm
 
 
 @pytest.mark.parametrize("url,expected", [

@@ -3,6 +3,19 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### New
+
+- **Install with pip:** `pip install blitz-music-downloader`, then run `music-downloader-gui` (app) or
+  `music-downloader` (command line). Works on macOS and Linux too (FFmpeg not included). Clicking the
+  update notice on Windows runs `pip install --upgrade` and restarts the app.
+
+### Changed
+
+- The code moved into a `music_downloader` package. `python gui.py` and `python download_music.py`
+  still work in a source checkout.
+
 ## [2.1.2] - 2026-12-03
 
 ### New

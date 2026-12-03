@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/PhyoeBlitz/music-downloader/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/PhyoeBlitz/music-downloader)](https://github.com/PhyoeBlitz/music-downloader/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/PhyoeBlitz/music-downloader/blob/main/LICENSE)
 
 Download songs from YouTube / YouTube Music as MP3 or M4A files **with album covers**, sorted into
 one folder per artist (or any category you like), from a simple song list. Import a whole playlist
 or album in one step. Comes with a Windows app (English, 日本語, မြန်မာ) and a command-line tool.
 Website: <https://phyoeblitz.github.io/music-downloader/>
 
-![Music Downloader downloading songs](docs/demo.gif)
+![Music Downloader downloading songs](https://raw.githubusercontent.com/PhyoeBlitz/music-downloader/main/docs/demo.gif)
 
 ## Features
 
@@ -43,7 +43,15 @@ scoop install music-downloader
 With winget or Scoop, open a new terminal and run `music-downloader-gui` (app) or
 `music-downloader` (command line). Scoop also adds *Music Downloader* to the Start menu.
 
-**Zip:** get **MusicDownloader-windows.zip** from the [latest release](../../releases/latest). It contains:
+**pip** (Python 3.11+, also works on macOS and Linux; install FFmpeg yourself, e.g.
+`winget install Gyan.FFmpeg`, `brew install ffmpeg` or `sudo apt install ffmpeg`):
+
+```powershell
+pip install blitz-music-downloader
+music-downloader-gui
+```
+
+**Zip:** get **MusicDownloader-windows.zip** from the [latest release](https://github.com/PhyoeBlitz/music-downloader/releases/latest). It contains:
 
 | File | What it is |
 |---|---|
@@ -78,7 +86,7 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw
 
 Files are saved as `<output>/<category>/01_Song Title_0001.mp3`. The first number restarts per
 category and follows the row order. The last number is unique across the whole list and is also
-written to the file's Comment tag. Example lists are in [`examples/`](examples).
+written to the file's Comment tag. Example lists are in [`examples/`](https://github.com/PhyoeBlitz/music-downloader/tree/main/examples).
 
 You don't have to write the list by hand: use **File → Import playlist or album** (or
 `--from-playlist`), or edit it in the app with **Edit…**.
@@ -145,18 +153,19 @@ python -m venv .venv
 .\.venv\Scripts\ruff check .                               # lint
 ```
 
-Requires Python 3.11+ (needed by yt-dlp) and FFmpeg on PATH. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Requires Python 3.11+ (needed by yt-dlp) and FFmpeg on PATH. The code is in the `music_downloader`
+package; `gui.py` and `download_music.py` just start it. See [CONTRIBUTING.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/CONTRIBUTING.md).
 
 ### Build the exes
 
 ```powershell
-.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
-.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon music_downloader/assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon music_downloader/assets/icon.ico --add-data "music_downloader/assets/icon.ico;music_downloader/assets" --add-data "music_downloader/assets/icon.png;music_downloader/assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 ```
 
 Releases are built by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`).
-Each release also updates the Scoop manifest in [`bucket/`](bucket) and is sent to winget
-([`packaging/winget`](packaging/winget)). Every Monday, `.github/workflows/update-ytdlp.yml` checks
+Each release also updates the Scoop manifest in [`bucket/`](https://github.com/PhyoeBlitz/music-downloader/tree/main/bucket) and is sent to winget
+([`packaging/winget`](https://github.com/PhyoeBlitz/music-downloader/tree/main/packaging/winget)). Every Monday, `.github/workflows/update-ytdlp.yml` checks
 for a new yt-dlp and, if there is one, publishes a patch release automatically.
 
 ## Troubleshooting
@@ -180,7 +189,8 @@ If you choose YouTube sign-in, your browser cookies or `cookies.txt` are sent on
 The app also asks GitHub for the latest version number at startup; turn this off with
 **Help → Check for updates at startup** (the command line only checks with `--check-update`).
 When you click the update notice, the new release is downloaded from GitHub (and checked against its
-published SHA-256) or, for Scoop / winget installs, updated with `scoop update` / `winget upgrade`.
+published SHA-256) or, for Scoop / winget / pip installs, updated with `scoop update` /
+`winget upgrade` / `pip install --upgrade` (pip installs on macOS and Linux open the download page instead).
 Nothing is collected, stored or sent anywhere else.
 
 ## Disclaimer
@@ -191,11 +201,11 @@ responsible for how you use it.
 
 ## Contributing
 
-Bug reports, ideas, translations and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
-and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately as
-described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Bug reports, ideas, translations and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/CONTRIBUTING.md)
+and the [Code of Conduct](https://github.com/PhyoeBlitz/music-downloader/blob/main/CODE_OF_CONDUCT.md). Please report security problems privately as
+described in [SECURITY.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/SECURITY.md). Changes are listed in [CHANGELOG.md](https://github.com/PhyoeBlitz/music-downloader/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE). Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org)
+[MIT](https://github.com/PhyoeBlitz/music-downloader/blob/main/LICENSE). Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org)
 and [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2).

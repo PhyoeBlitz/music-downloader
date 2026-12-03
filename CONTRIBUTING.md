@@ -33,16 +33,20 @@ python -m venv .venv
 .\.venv\Scripts\python gui.py                                    # the app
 .\.venv\Scripts\python download_music.py --csv examples\metal_playlist.csv --out test-out   # the CLI
 .\.venv\Scripts\python -m pytest                                 # tests
-.\.venv\Scriptsuff check .                                     # lint
+.\.venv\Scripts
+uff check .                                     # lint
 ```
 
 ## Project layout
 
 | Path | What it is |
 |---|---|
-| `download_music.py` | Everything that does the work: CSV reading, downloading, covers and tags, renaming, playlist import, logging, the CLI |
-| `gui.py` | Tkinter app; it builds CLI arguments and runs `download_music.main()` in a thread. Also the import dialog and song list editor |
-| `i18n.py` | The app's translations (English, Japanese, Burmese) |
+| `music_downloader/download_music.py` | Everything that does the work: CSV reading, downloading, covers and tags, renaming, playlist import, logging, the CLI |
+| `music_downloader/gui.py` | Tkinter app; it builds CLI arguments and runs `download_music.main()` in a thread. Also the import dialog and song list editor |
+| `music_downloader/i18n.py` | The app's translations (English, Japanese, Burmese) |
+| `music_downloader/updater.py` | One-click updates (zip, Scoop, winget, pip) |
+| `music_downloader/assets/` | The logo (made by `packaging/make_icon.py`) |
+| `gui.py`, `download_music.py` | Start the app / CLI from a checkout; also the entry points of the exe builds |
 | `tests/` | `pytest` tests; `test_ffmpeg.py` uses the real FFmpeg and is skipped without it |
 | `examples/` | Sample song lists |
 | `bucket/` | Scoop manifest (updated by each release) |
@@ -50,7 +54,7 @@ python -m venv .venv
 | `docs/` | The landing page (GitHub Pages), screenshot and demo GIF |
 | `.github/workflows/` | `ci.yml` (lint + tests), `release.yml` (build and publish), `update-ytdlp.yml` (weekly yt-dlp update) |
 
-New features go into `download_music.py` first, as a CLI option. The app then calls the same code.
+New features go into `music_downloader/download_music.py` first, as a CLI option. The app then calls the same code.
 
 ## Making a change
 
@@ -71,7 +75,7 @@ New features go into `download_music.py` first, as a CLI option. The app then ca
 
 ### Translations
 
-Translations live in `i18n.py`. To add a language, copy the `"en"` block, translate the values
+Translations live in `music_downloader/i18n.py`. To add a language, copy the `"en"` block, translate the values
 (keep `{placeholders}` unchanged), add it to `STRINGS` and `LANGUAGES`, and run the tests:
 `tests/test_gui.py` checks that every language has every key and placeholder. Improvements to the
 Japanese and Burmese texts are very welcome.
@@ -79,8 +83,8 @@ Japanese and Burmese texts are very welcome.
 ### Building the exes (optional)
 
 ```powershell
-.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon assets/icon.ico --collect-all yt_dlp_ejs download_music.py
-.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon assets/icon.ico --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
+.\.venv\Scripts\pyinstaller --onefile --console  --name MusicDownloader    --icon music_downloader/assets/icon.ico --collect-all yt_dlp_ejs download_music.py
+.\.venv\Scripts\pyinstaller --onefile --windowed --name MusicDownloaderGUI --icon music_downloader/assets/icon.ico --add-data "music_downloader/assets/icon.ico;music_downloader/assets" --add-data "music_downloader/assets/icon.png;music_downloader/assets" --collect-all yt_dlp_ejs --collect-all tkinterdnd2 gui.py
 ```
 
 Every pull request doesn't need this: releases are built by GitHub Actions.
@@ -95,7 +99,7 @@ Every pull request doesn't need this: releases are built by GitHub Actions.
 
 ## Releases (maintainer)
 
-1. Set `__version__` in `download_music.py` and add a `## [x.y.z]` section to `CHANGELOG.md`
+1. Set `__version__` in `music_downloader/download_music.py` and add a `## [x.y.z]` section to `CHANGELOG.md`
    (it becomes the release notes). Merge to `main`.
 2. `git tag -a v1.2.3 -m "v1.2.3"` and `git push origin v1.2.3`.
 3. GitHub Actions checks that the tag matches `__version__`, runs the tests, builds both exes,

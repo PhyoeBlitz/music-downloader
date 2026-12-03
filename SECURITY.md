@@ -30,8 +30,8 @@ rather stay anonymous.
 
 ## Scope
 
-In scope: this repository's code (`download_music.py`, `gui.py`), the release build workflow and
-the released exes.
+In scope: this repository's code (the `music_downloader` package), the release build workflow and
+the released exes and PyPI package.
 
 Out of scope, please report these upstream instead:
 

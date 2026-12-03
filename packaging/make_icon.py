@@ -1,4 +1,4 @@
-"""Draw the app logo (same as docs/favicon.svg) into assets/icon.ico and assets/icon.png.
+"""Draw the app logo (same as docs/favicon.svg) into music_downloader/assets/icon.ico and icon.png.
 
   python packaging/make_icon.py
 
@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "assets"
+ASSETS = ROOT / "music_downloader" / "assets"
 BIG = 1024  # draw large, then shrink, for smooth edges
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 START, END = (0x7C, 0x5C, 0xFF), (0xFF, 0x5C, 0x9A)  # the website's gradient

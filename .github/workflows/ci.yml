@@ -43,3 +43,19 @@ jobs:
 
       - name: Test
         run: python -m pytest -v
+
+      - name: Build and try the PyPI package
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python -m venv "$env:RUNNER_TEMP/pkg"
+          $py = "$env:RUNNER_TEMP/pkg/Scripts/python.exe"
+          & $py -m pip install (Get-Item dist/*.whl).FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Push-Location $env:RUNNER_TEMP  # import the installed package, not this checkout
+          & "$env:RUNNER_TEMP/pkg/Scripts/music-downloader.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $py -c "from music_downloader import gui; assert gui.asset_path('icon.png').is_file(); assert gui.updater.install_kind() == 'pip'"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:RUNNER_TEMP/pkg/Scripts/music-downloader-gui.exe")) { throw "no music-downloader-gui command" }
