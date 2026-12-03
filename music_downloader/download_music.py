@@ -803,6 +803,8 @@ to stop (twice to quit immediately).
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        # the exe keeps its own name; pip's launchers and `python -m` would show python.exe / __main__.py
+        prog=None if getattr(sys, "frozen", False) else "music-downloader",
         description="Download songs from YouTube / YouTube Music as MP3 or M4A with album covers, "
                     "into one folder per category.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
