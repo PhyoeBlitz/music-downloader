@@ -342,6 +342,17 @@ def song_tags(row: Row, csv_tags: bool, artist_from_category: bool) -> dict:
     return tags
 
 
+def main_artist(info: dict) -> str:
+    """The song's main artist: the first of YouTube Music's artists ("SNARE" for "SNARE, Sai Sai Kham Leng").
+
+    Written as the Album Artist, so Apple Music, iTunes and other players file songs with
+    featured artists under the main artist instead of making a new artist for each combination.
+    """
+    artists = [a.strip() for a in (info.get("artists") or []) if isinstance(a, str) and a.strip()]
+    # Without the list, keep the whole name: splitting on commas would break "Tyler, The Creator".
+    return artists[0] if artists else (info.get("artist") or "").strip()
+
+
 def archive_contains(archive_path: Path, url: str) -> bool:
     return archive_path.exists() and url in archive_path.read_text(encoding="utf-8").splitlines()
 
@@ -413,6 +424,8 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
 
+    if info and main_artist(info):
+        tags = {"album_artist": main_artist(info), **(tags or {})}  # --artist-from-category wins
     if info and (artwork or tags):
         downloads = info.get("requested_downloads") or []
         final_path = downloads[0].get("filepath") if downloads else None
