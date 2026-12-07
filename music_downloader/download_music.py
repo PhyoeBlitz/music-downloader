@@ -64,7 +64,7 @@ try:
 except ImportError:
     sys.exit("Missing dependency. Install it with:  pip install -r requirements.txt")
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 REPO = "PhyoeBlitz/music-downloader"
 WEBSITE = "https://phyoeblitz.github.io/music-downloader/"
 FORMATS = ("mp3", "m4a")
