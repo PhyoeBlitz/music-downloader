@@ -3,6 +3,12 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [2.2.2] - 2026-12-14
+
+Automatic update so downloads keep working after YouTube changes.
+
+- Update yt-dlp from 2026.12.6 to 2026.12.12.
+
 ## [2.2.1] - 2026-12-07
 
 Automatic update so downloads keep working after YouTube changes.
