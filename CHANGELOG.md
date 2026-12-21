@@ -3,7 +3,7 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
-## [Unreleased]
+## [2.2.3] - 2026-12-21
 
 ### Security
 
