@@ -3,6 +3,25 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### Security
+
+Song lists shared by other people (and playlists with titles chosen by their uploaders) are now
+treated as untrusted:
+
+- Only YouTube and YouTube Music links are downloaded; any other link is skipped and listed in
+  `failed.csv`. yt-dlp may only use its YouTube extractors, so YouTube sign-in cookies really are
+  sent to YouTube only, as the privacy section always said.
+- Album covers are fetched only over HTTPS from YouTube's image servers, never from `file:` or
+  network-share (`\\server\share`) addresses, and are size-limited.
+- FFmpeg, FFprobe and Node.js/Deno are never taken from the current folder, so a program planted
+  next to a song list can't be run.
+- A category or name such as `..`, `~`, `%APPDATA%` or `$HOME` can no longer place files outside
+  the output folder.
+- Titles and channel names written to a song list (Import playlist) and to `failed.csv` can no
+  longer act as spreadsheet formulas in Excel.
+
 ## [2.2.2] - 2026-12-14
 
 Automatic update so downloads keep working after YouTube changes.
