@@ -54,6 +54,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 from itertools import zip_longest
 from pathlib import Path
@@ -84,11 +85,31 @@ def app_dir() -> Path:
 
 
 def tool_path(name: str):
-    """Find an external tool (ffmpeg, ffprobe, node, ...): next to the app first, then on PATH."""
-    local = app_dir() / f"{name}.exe"
-    if local.exists():
+    """Find an external tool (ffmpeg, ffprobe, node, ...): next to the app first, then on PATH.
+
+    The current folder is never searched (on Windows shutil.which looks there first), so a
+    planted ffmpeg.exe / ffmpeg.cmd in a song-list folder can't be run. Only real
+    executables are accepted on Windows (.exe), not .bat/.cmd scripts.
+    """
+    exe = f"{name}.exe" if sys.platform == "win32" else name
+    local = app_dir() / exe
+    if local.is_file():
         return str(local)
-    return shutil.which(name)
+    cwd = Path.cwd().resolve()
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        entry = entry.strip().strip('"')
+        if not entry or not os.path.isabs(entry):
+            continue  # "", "." and other relative entries mean the current folder
+        folder = Path(entry)
+        try:
+            if folder.resolve() == cwd:
+                continue
+        except OSError:
+            continue
+        candidate = folder / exe
+        if candidate.is_file() and (sys.platform == "win32" or os.access(candidate, os.X_OK)):
+            return str(candidate)
+    return None
 
 
 def resolve_js_runtime(choice: str):
@@ -172,15 +193,66 @@ class Row(NamedTuple):
     track: int             # position within the category, starting at 1
 
 
+def _safe_name(name: str) -> str:
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", (name or "").strip())
+    if name and set(name) == {"."}:
+        name = "_" * len(name)  # "." and ".." would point at this folder or its parent
+    # yt-dlp expands environment variables in output paths: keep "$HOME" / "${TEMP}" literal
+    # (names like "$uicideboy$" that expand to nothing stay as they are).
+    if "$" in name and os.path.expandvars(name) != name:
+        name = name.replace("$", "_")
+    return name
+
+
 def sanitize_folder_name(name: str) -> str:
-    """Make a string safe to use as a folder name across OSes."""
-    name = re.sub(r'[<>:"/\\|?*]', "_", (name or "").strip())
-    return name or "Uncategorized"
+    """Make a string safe to use as a folder name across OSes (never '.', '..' or a $VARIABLE)."""
+    return _safe_name(name) or "Uncategorized"
 
 
 def sanitize_filename(name: str) -> str:
     """Make a string safe to use as a filename across OSes."""
-    return re.sub(r'[<>:"/\\|?*]', "_", (name or "").strip())
+    return _safe_name(name)
+
+
+YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+# Only YouTube's own extractors: a link to any other site is never fetched (and never gets
+# the user's cookies). Also stops yt-dlp's generic extractor from following other pages.
+YOUTUBE_ONLY = {"allowed_extractors": [r"youtube(:.*)?"]}
+
+
+def _host_matches(host: str, domains) -> bool:
+    host = (host or "").lower().rstrip(".")
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def is_youtube_url(url: str) -> bool:
+    """True for http(s) links to YouTube / YouTube Music."""
+    try:
+        parts = urllib.parse.urlsplit((url or "").strip())
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and _host_matches(parts.hostname, YOUTUBE_HOSTS)
+
+
+def _template_literal(text: str) -> str:
+    """Text for a yt-dlp output template that must be used as-is: '%' is doubled, so neither
+    template fields nor %VARIABLES% in names are expanded."""
+    return text.replace("%", "%%")
+
+
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value: str) -> str:
+    """Keep a spreadsheet from running a cell as a formula: '=HYPERLINK(...)' -> \"'=HYPERLINK(...)\"."""
+    value = value or ""
+    return "'" + value if value.startswith(_FORMULA_START) else value
+
+
+def csv_unsafe(value: str) -> str:
+    """Undo csv_safe when reading a song list back."""
+    value = value or ""
+    return value[1:] if value.startswith("'") and value[1:].startswith(_FORMULA_START) else value
 
 
 def split_links(cell: str):
@@ -217,10 +289,11 @@ def read_csv_rows(csv_path: Path, numbering: bool = True):
         category_counters = {}
         global_counter = 0
         for row in reader:
-            category = sanitize_folder_name(row.get(cols["category"]) or "") if cols["category"] else ""
+            category = (sanitize_folder_name(csv_unsafe(row.get(cols["category"]) or ""))
+                        if cols["category"] else "")
             track = category_counters.get(category, 0) + 1
             category_counters[category] = track
-            title = (row.get(cols["name"]) or "").strip() if cols["name"] else ""
+            title = csv_unsafe((row.get(cols["name"]) or "").strip()) if cols["name"] else ""
             if numbering and title:
                 song_name = f"{str(track).zfill(2)}_{title}"
             else:
@@ -362,6 +435,10 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
                   global_code: str = None, numbering: bool = True, cookie_opts: dict = None,
                   artwork: bool = True, tags: dict = None) -> str:
     """Download one song. Returns 'downloaded', or 'skipped' if it was already done."""
+    if not is_youtube_url(url):
+        raise ValueError(f"not a YouTube or YouTube Music link: {url}")
+    # Absolute, so the template never starts with text from the CSV (yt-dlp expands a leading "~").
+    out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Track finished songs ourselves (by URL) instead of yt-dlp's download_archive:
@@ -374,12 +451,13 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
         if archive_contains(archive_path, url):
             return "skipped"
 
+    folder = _template_literal(str(out_dir) + os.sep)
     if song_name:
-        outtmpl = str(out_dir / f"{song_name}.%(ext)s")
+        outtmpl = folder + _template_literal(song_name) + ".%(ext)s"
     elif numbering:
-        outtmpl = str(out_dir / f"%(title)s [%(id)s]_{global_code}.%(ext)s")
+        outtmpl = folder + f"%(title)s [%(id)s]_{_template_literal(global_code or '')}.%(ext)s"
     else:
-        outtmpl = str(out_dir / "%(title)s [%(id)s].%(ext)s")
+        outtmpl = folder + "%(title)s [%(id)s].%(ext)s"
 
     if audio_format == "m4a":
         # Prefer YouTube's own AAC stream: it's saved as-is, without re-encoding.
@@ -411,6 +489,7 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
         ydl_opts["js_runtimes"] = js_runtimes  # yt-dlp rejects js_runtimes=None
     if cookie_opts:
         ydl_opts.update(cookie_opts)
+    ydl_opts.update(YOUTUBE_ONLY)
     if global_code:
         # The search code also goes into the Comment tag, so it can be found in a player.
         ydl_opts["postprocessor_args"] = {"ffmpeg": ["-metadata", f"comment={global_code}"]}
@@ -456,6 +535,19 @@ def _best_thumbnail_url(info: dict):
     return thumbs[-1]["url"]
 
 
+THUMBNAIL_HOSTS = ("ytimg.com", "ggpht.com", "googleusercontent.com")
+MAX_COVER_BYTES = 20 * 1024 * 1024
+
+
+def is_thumbnail_url(url: str) -> bool:
+    """Only https images from YouTube's servers are fetched (never file:, UNC or other hosts)."""
+    try:
+        parts = urllib.parse.urlsplit(url or "")
+    except ValueError:
+        return False
+    return parts.scheme == "https" and _host_matches(parts.hostname, THUMBNAIL_HOSTS)
+
+
 def has_artwork(audio_path: Path) -> bool:
     r = subprocess.run(
         [tool_path("ffprobe") or "ffprobe", "-v", "error", "-select_streams", "v",
@@ -481,10 +573,15 @@ def finalize_file(audio_path: Path, info: Optional[dict] = None, tags: Optional[
             url = _best_thumbnail_url(info)
             if not url:
                 raise RuntimeError("no thumbnail available")
+            if not is_thumbnail_url(url):
+                raise RuntimeError(f"cover not from YouTube, skipped: {url[:80]}")
             cover = Path(tmp) / "thumb"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=30) as resp:
-                cover.write_bytes(resp.read())
+                data = resp.read(MAX_COVER_BYTES + 1)
+            if len(data) > MAX_COVER_BYTES:
+                raise RuntimeError("cover image too large")
+            cover.write_bytes(data)
 
         out = Path(tmp) / ("out" + audio_path.suffix)
         cmd = [tool_path("ffmpeg") or "ffmpeg", "-v", "error", "-y", "-i", str(audio_path)]
@@ -534,7 +631,8 @@ def add_artwork_to_existing(csv_path: Path, out: Path, ext: str, cookie_opts: di
     plain_rows = list(read_csv_rows(csv_path, numbering=False))
     total = len(numbered_rows)
     added = skipped = missing = failed = 0
-    ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True, **(cookie_opts or {})}
+    ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True, **(cookie_opts or {}),
+                **YOUTUBE_ONLY}
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         for i, (row, plain) in enumerate(zip(numbered_rows, plain_rows, strict=True), start=1):
             if STOP.is_set():
@@ -550,6 +648,8 @@ def add_artwork_to_existing(csv_path: Path, out: Path, ext: str, cookie_opts: di
                 skipped += 1
                 continue
             try:
+                if not is_youtube_url(row.url):
+                    raise ValueError("not a YouTube or YouTube Music link")
                 time.sleep(random.uniform(1.0, 2.5))  # stay under YouTube's rate limits
                 info = ydl.extract_info(row.url, download=False, process=False)
                 finalize_file(path, info=info)
@@ -639,7 +739,8 @@ def write_failed_report(out: Path, failures):
         w.writerow(["name", "category", "link", "error"])
         for row, message in failures:
             hint = error_hint(message)
-            w.writerow([row.title or "", row.category, row.url, f"{message} ({hint})" if hint else message])
+            w.writerow([csv_safe(row.title or ""), csv_safe(row.category), csv_safe(row.url),
+                        csv_safe(f"{message} ({hint})" if hint else message)])
     return path
 
 
@@ -688,7 +789,9 @@ def _is_playlist_entry(entry: dict) -> bool:
 def playlist_rows(url: str, category: Optional[str] = None, cookie_opts: dict = None):
     """Return [(name, category, link)] for a playlist, album, or a channel's
     releases page (each album on it is expanded). Uses flat extraction only."""
-    opts = {"quiet": True, "no_warnings": True, "extract_flat": True, **(cookie_opts or {})}
+    if not is_youtube_url(url):
+        raise ValueError(f"not a YouTube or YouTube Music link: {url}")
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": True, **(cookie_opts or {}), **YOUTUBE_ONLY}
     rows = []
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -751,9 +854,9 @@ def import_playlists(urls, csv_path: Path, category: Optional[str] = None, cooki
                 existing_ids.add(key)
                 out = {fn: "" for fn in fieldnames}
                 if cols["name"]:
-                    out[cols["name"]] = name
+                    out[cols["name"]] = csv_safe(name)
                 if cols["category"]:
-                    out[cols["category"]] = folder
+                    out[cols["category"]] = csv_safe(folder)
                 out[cols["link"]] = link
                 writer.writerow(out)
                 new += 1

@@ -86,7 +86,7 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw
 |---|---|
 | `name` | Song title used for the file name and title tag (leave blank to use the video title) |
 | `category` | Folder name, e.g. the artist (optional column) |
-| `link` | YouTube or YouTube Music link; several links in one cell are allowed |
+| `link` | YouTube or YouTube Music link; several links in one cell are allowed. Links to other sites are skipped and listed as failed |
 
 Files are saved as `<output>/<category>/01_Song Title_0001.mp3`. The first number restarts per
 category and follows the row order. The last number is unique across the whole list and is also
