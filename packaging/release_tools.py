@@ -61,21 +61,24 @@ def update_scoop(version: str, zip_path: Path, manifest_path: Path = SCOOP_MANIF
 
 def update_site(version: str, date=None, docs: Path = None):
     """Show the new version on the landing page: docs/version.json (read by the page)
-    and the fallback numbers written into docs/index.html."""
+    and the fallback numbers written into docs/index.html and docs/ja/index.html."""
     import datetime
     docs = docs or ROOT / "docs"
     date = date or datetime.datetime.now(datetime.UTC).date()
     url = f"https://github.com/PhyoeBlitz/music-downloader/releases/tag/v{version}"
     (docs / "version.json").write_text(json.dumps(
         {"version": version, "date": date.isoformat(), "url": url}, indent=4) + "\n", encoding="utf-8")
-    page = docs / "index.html"
-    html = page.read_text(encoding="utf-8")
-    html = re.sub(r"(<[^>]*\bdata-version>)v[\d.]+", rf"\g<1>v{version}", html)
-    html = re.sub(r'(data-version-link href=")[^"]*"', rf'\g<1>{url}"', html)
     month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[date.month - 1]  # not locale-dependent
-    html = re.sub(r"(<span data-version-date>)[^<]*", rf"\g<1>· {month} {date.day}, {date.year}", html)
-    html = re.sub(r'("softwareVersion": ")[^"]*"', rf'\g<1>{version}"', html)
-    page.write_text(html, encoding="utf-8")
+    dates = {"index.html": f"{month} {date.day}, {date.year}",
+             "ja/index.html": f"{date.year}年{date.month}月{date.day}日"}
+    for name, shown in dates.items():
+        page = docs / name
+        html = page.read_text(encoding="utf-8")
+        html = re.sub(r"(<[^>]*\bdata-version>)v[\d.]+", rf"\g<1>v{version}", html)
+        html = re.sub(r'(data-version-link href=")[^"]*"', rf'\g<1>{url}"', html)
+        html = re.sub(r"(<span data-version-date>)[^<]*", rf"\g<1>· {shown}", html)
+        html = re.sub(r'("softwareVersion": ")[^"]*"', rf'\g<1>{version}"', html)
+        page.write_text(html, encoding="utf-8")
 
 
 def check_version(version: str):

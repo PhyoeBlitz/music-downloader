@@ -7,10 +7,11 @@ Patch releases that only update yt-dlp are published automatically.
 
 ### Added
 
-- **Download a single song from its link**, no song list needed: the **Download a song…** button
-  (or **File → Download a song…**) in the app, or `--url URL…` on the command line. The file is
-  named after the song (`Duality.mp3`), saved in the output folder or a folder inside it, with the
-  cover and tags as usual. It doesn't change `failed.csv` of your song list.
+- **Download a single song from its link**, no song list needed: paste it into the new **Song link**
+  box in the app and click **Download song**, or use `--url URL…` on the command line (with
+  `--category NAME` for a folder inside `--out`). The file is named after the song (`Duality.mp3`),
+  with the cover and tags as usual. It doesn't change `failed.csv` of your song list.
+- **Japanese website**: https://phyoeblitz.github.io/music-downloader/ja/, linked from the English page.
 
 ## [2.2.3] - 2026-12-21
 

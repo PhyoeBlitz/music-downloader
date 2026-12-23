@@ -113,7 +113,7 @@ jobs:
           git switch -c scoop-update origin/main
           python packaging/release_tools.py scoop $env:VERSION MusicDownloader-windows.zip
           python packaging/release_tools.py site $env:VERSION
-          git add bucket/music-downloader.json docs/version.json docs/index.html
+          git add bucket/music-downloader.json docs/version.json docs/index.html docs/ja/index.html
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { "Already up to date"; exit 0 }
           git commit -m "Release v${env:VERSION}: update Scoop manifest and website version"

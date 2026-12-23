@@ -112,12 +112,26 @@ def test_update_site_version(tmp_path):
     assert "· Mar 5, 2027" in html
     assert '"softwareVersion": "9.8.7"' in html
     assert "v2.0.0" not in html
+    ja = (docs / "ja" / "index.html").read_text(encoding="utf-8")
+    assert ja.count(">v9.8.7<") == 3 and ja.count("/releases/tag/v9.8.7") == 2
+    assert "· 2027年3月5日" in ja and '"softwareVersion": "9.8.7"' in ja
 
 
 def test_site_shows_the_current_version():
     data = json.loads((ROOT / "docs" / "version.json").read_text(encoding="utf-8"))
-    html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
-    assert f">v{data['version']}<" in html and f'"softwareVersion": "{data["version"]}"' in html
+    for page in ("index.html", "ja/index.html"):
+        html = (ROOT / "docs" / page).read_text(encoding="utf-8")
+        assert f">v{data['version']}<" in html and f'"softwareVersion": "{data["version"]}"' in html
+
+
+def test_site_pages_link_each_other():
+    en = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    ja = (ROOT / "docs" / "ja" / "index.html").read_text(encoding="utf-8")
+    for html in (en, ja):
+        assert 'hreflang="ja" href="https://phyoeblitz.github.io/music-downloader/ja/"' in html
+        assert 'hreflang="en" href="https://phyoeblitz.github.io/music-downloader/"' in html
+    assert 'href="ja/"' in en and 'href="../"' in ja
+    assert 'href="site.css"' in en and 'href="../site.css"' in ja
 
 
 def test_icon_files_are_committed_and_bundled():

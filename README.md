@@ -103,8 +103,8 @@ You don't have to write the list by hand: use **File → Import playlist or albu
 2. Pick options: MP3 or M4A, numbered names, album covers, tags, parallel downloads.
 3. Click **Download**. Click **Stop** to stop; finished songs are kept and the rest continue next time.
 4. If some songs fail, click **Retry failed**. The log (**File → Open log file**) shows why.
-5. Just one song? Click **Download a song…**, paste its link, and it's saved as `Song.mp3` in your
-   folder (or a folder inside it), with the options above.
+5. Just one song? Paste its link into **Song link** and click **Download song**. It's saved as
+   `Song.mp3` in your folder, with the options above.
 6. **Existing files** menu: add album covers to songs already downloaded, or rename them between
    numbered and plain names.
 
