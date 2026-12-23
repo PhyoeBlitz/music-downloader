@@ -40,6 +40,17 @@ def test_built_args_are_accepted_by_the_cli():
     for mode in ("download", "artwork", "rename-plain", "rename-numbered"):
         parser.parse_args(gui.build_args(dict(BASE, format="m4a", artist_tag=True), mode))
     parser.parse_args(gui.import_args(["https://a", "https://b"], "x.csv", "Mix", BASE))
+    parser.parse_args(gui.song_args(["https://youtu.be/B2lmOei7qfk"], "Mix", BASE))
+
+
+def test_song_args():
+    url = "https://music.youtube.com/watch?v=B2lmOei7qfk"
+    assert gui.song_args([url], "", BASE) == ["--url", url, "--out", "D:/Music", "--format", "mp3",
+                                              "--quality", "192"]
+    v = dict(BASE, format="m4a", artwork=False, cookie_mode="browser")
+    assert gui.song_args([url], "Mix", v) == ["--url", url, "--out", "D:/Music", "--format", "m4a",
+                                              "--category", "Mix", "--no-artwork",
+                                              "--cookies-from-browser", "firefox"]
 
 
 def test_import_args_and_url_parsing():
@@ -116,3 +127,30 @@ def test_window_uses_the_logo():
         assert (logo.width(), logo.height()) == (256, 256)
     finally:
         root.destroy()
+
+
+def test_song_link_box_downloads_without_a_list(monkeypatch):
+    import sys
+    monkeypatch.setattr(sys, "stdout", sys.stdout)  # the window sends output to its log box
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    monkeypatch.setattr(gui, "load_settings", lambda: dict(gui.DEFAULTS, out="D:/Music", language="en",
+                                                           check_updates=False))
+    monkeypatch.setattr(gui, "save_settings", lambda data: None)
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: warnings.append(a[1]))
+    try:
+        app = gui.App()
+    except gui.tk.TclError:
+        pytest.skip("no display")
+    try:
+        jobs = []
+        app.run_job = lambda argv, title, after=None: jobs.append(argv)
+        url = "https://music.youtube.com/watch?v=B2lmOei7qfk"
+        app.song_var.set(f"  {url}  ")
+        app._start_song()
+        assert jobs == [["--url", url, "--out", "D:/Music", "--format", "mp3", "--quality", "192"]]
+        app.song_var.set("https://music.youtube.com/playlist?list=OLAK5uy_abc")
+        app._start_song()
+        assert len(jobs) == 1 and "Import playlist" in warnings[-1]
+    finally:
+        app.destroy()

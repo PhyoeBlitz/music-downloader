@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Downloader: YouTube Music を MP3 に、アルバムアート付きで（無料・Windows）</title>
+<meta name="description" content="YouTube Music の曲を、アルバムアート付きの MP3 または元の音質の M4A でダウンロードし、アーティストごとのフォルダーに整理する無料・オープンソースの Windows アプリ。プレイリストやアルバムもまとめて取り込めます。Apple Music・iTunes に対応。">
+<meta name="author" content="PhyoeBlitz">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://phyoeblitz.github.io/music-downloader/ja/">
+<link rel="alternate" hreflang="en" href="https://phyoeblitz.github.io/music-downloader/">
+<link rel="alternate" hreflang="ja" href="https://phyoeblitz.github.io/music-downloader/ja/">
+<link rel="alternate" hreflang="x-default" href="https://phyoeblitz.github.io/music-downloader/">
+<link rel="sitemap" type="application/xml" href="../sitemap.xml">
+
+<!-- SNS でのシェア用 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Music Downloader">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://phyoeblitz.github.io/music-downloader/ja/">
+<meta property="og:title" content="Music Downloader: YouTube Music を MP3 に、アルバムアート付きで">
+<meta property="og:description" content="アルバムアート付きの MP3 を、アーティストごとのフォルダーに。シンプルな CSV リストから。Windows 向けの無料・オープンソースアプリ。">
+<meta property="og:image" content="https://phyoeblitz.github.io/music-downloader/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Music Downloader: プレイリストをアルバムアート付きの MP3 に。アプリ画面のスクリーンショット。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Music Downloader: YouTube Music を MP3 に、アルバムアート付きで">
+<meta name="twitter:description" content="アルバムアート付きの MP3 を、アーティストごとのフォルダーに。シンプルな CSV リストから。Windows 向けの無料・オープンソースアプリ。">
+<meta name="twitter:image" content="https://phyoeblitz.github.io/music-downloader/og-image.png">
+
+<!-- アイコンとブラウザーのテーマ -->
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0d0e14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f7fb" media="(prefers-color-scheme: light)">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+
+<!-- 検索エンジン向けの構造化データ -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Music Downloader",
+  "inLanguage": "ja",
+  "description": "YouTube Music の曲を、アルバムアート付きの MP3 または元の音質の M4A でダウンロードし、アーティストごとのフォルダーに整理します。プレイリストやアルバムも取り込めます。",
+  "url": "https://phyoeblitz.github.io/music-downloader/ja/",
+  "downloadUrl": "https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip",
+  "installUrl": "https://github.com/PhyoeBlitz/music-downloader/releases/latest",
+  "image": "https://phyoeblitz.github.io/music-downloader/og-image.png",
+  "screenshot": "https://phyoeblitz.github.io/music-downloader/screenshot-ja.png",
+  "softwareVersion": "2.2.3",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Windows 10, Windows 11, macOS, Linux",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" },
+  "author": { "@type": "Person", "name": "PhyoeBlitz", "url": "https://github.com/PhyoeBlitz" },
+  "sameAs": ["https://github.com/PhyoeBlitz/music-downloader"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "ja",
+  "mainEntity": [
+    { "@type": "Question", "name": "「Windows によって PC が保護されました」と表示されます。どうすればいいですか？",
+      "acceptedAnswer": { "@type": "Answer", "text": "このアプリはコード署名されていないため、新しくダウンロードするたびに Windows が警告します。「詳細情報」→「実行」をクリックしてください。警告を出さないようにするには、展開する前に zip のブロックを解除します。zip を右クリック →「プロパティ」→「許可する」にチェック、または PowerShell で Unblock-File .\\MusicDownloader-windows.zip を実行します。" } },
+    { "@type": "Question", "name": "「Could not find ffmpeg」と表示されます。",
+      "acceptedAnswer": { "@type": "Answer", "text": "winget install Gyan.FFmpeg を実行してアプリを起動し直すか、ffmpeg.exe と ffprobe.exe を exe と同じフォルダーに置いてください。" } },
+    { "@type": "Question", "name": "iPhone の Apple Music でもジャケットは表示されますか？",
+      "acceptedAnswer": { "@type": "Answer", "text": "はい。ジャケットは Apple Music や iTunes が読める形式で埋め込まれます。以前にジャケットなしでダウンロードした曲は、「ダウンロード済みファイル」→「アルバムアートを追加」（または --add-artwork）を使ってから、もう一度取り込んでください。" } },
+    { "@type": "Question", "name": "Music Downloader はデータを収集しますか？",
+      "acceptedAnswer": { "@type": "Answer", "text": "いいえ。プレイリストの読み込みと、選んだ曲のダウンロードのために YouTube / YouTube Music に接続するだけです。YouTube のサインインを使う場合も、Cookie は YouTube にだけ送られます。起動時に GitHub へ最新のバージョン番号を問い合わせますが、「ヘルプ」メニューでオフにできます。" } },
+    { "@type": "Question", "name": "MP3 と M4A、どちらを選べばいいですか？",
+      "acceptedAnswer": { "@type": "Answer", "text": "M4A は YouTube の元の音声を再エンコードせずに保存します。いちばん良い音質で、ファイルも小さくなります。Apple Music、iTunes、ほとんどのプレーヤーで再生できます。どこでも再生できることを優先するなら MP3 を選んでください。" } }
+  ]
+}
+</script>
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+
+<a class="skip" href="#main">本文へスキップ</a>
+
+<nav aria-label="メイン">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Music Downloader ホーム">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5c9a"/></linearGradient></defs><path fill="url(#g)" d="M9 17.5a3 3 0 1 1-2-2.83V5l12-2v11.5a3 3 0 1 1-2-2.83V6.36L9 7.7z"/></svg>
+      Music Downloader
+    </a>
+    <div class="links">
+      <a href="#features">機能</a>
+      <a href="#how">使い方</a>
+      <a href="#download">ダウンロード</a>
+      <a href="#faq">よくある質問</a>
+      <a class="gh" href="https://github.com/PhyoeBlitz/music-downloader">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><b>●</b> 無料・オープンソース · Windows</span>
+      <h1>プレイリストを、<wbr><span class="grad">アルバムアート<wbr>付きの <wbr>MP3</span> に。</h1>
+      <p class="lead">YouTube Music のプレイリストやアルバムを貼り付けるか、自分で曲リストを作るだけ。Music Downloader は各曲を MP3 または元の音質の M4A で保存し、ジャケットを埋め込んで、アーティストごとのフォルダーに整理します。Apple Music、iTunes、どのプレーヤーでもすぐに使えます。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
+          Windows 版をダウンロード
+        </a>
+        <a class="btn" href="https://github.com/PhyoeBlitz/music-downloader">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+          GitHub で見る
+        </a>
+      </div>
+      <p class="meta"><a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.2.3">最新版: <b data-version>v2.2.3</b> <span data-version-date>· 2026年12月21日</span></a></p>
+      <p class="meta" style="margin-top:8px">Windows 10/11 · アプリ + コマンドライン · English、日本語、<span lang="my">မြန်မာ</span> · MIT ライセンス</p>
+    </div>
+    <img class="shot" src="../screenshot-ja.png" width="884" height="817" fetchpriority="high" alt="Music Downloader の画面: 曲リストと保存先フォルダーの選択、オプション、ダウンロードと停止のボタン、ダウンロードした曲のログ。">
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>音楽ライブラリに必要なものを、すべて</h2>
+    <p class="sub">自分のデバイスに本物のファイルを持ちたい人のために。タグもジャケットも整理も、おまかせ。</p>
+    <div class="features">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>
+        <h3>アルバムアートを埋め込み</h3>
+        <p>各曲に正方形のジャケットを埋め込むので、iPhone の Apple Music、iTunes、Windows Media Player などで表示されます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+        <h3>アーティストごとのフォルダー</h3>
+        <p>カテゴリ列がそのままフォルダー名になります。アーティスト、アルバム、気分など、自由に分けられます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></div>
+        <h3>プレイリスト・アルバムを取り込み</h3>
+        <p>プレイリスト、アルバム、アーティストページのリンクを貼るだけで曲リストが完成。曲名は「Slipknot - Unsainted [OFFICIAL VIDEO]」ではなく「Unsainted」のようにすっきり。1 曲だけならリンクから直接ダウンロードできます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <h3>MP3 または元の音質</h3>
+        <p>好きなビットレートの MP3、または YouTube の音声を再エンコードせずに保存する M4A を選べます。曲名とトラック番号はリストから付けられます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3>停止・再開・再試行</h3>
+        <p>ダウンロード済みの曲は次回スキップ。失敗した曲は理由とヒント付きで一覧になり、ワンクリックで再試行できます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m17 15 3 3-3 3"/></svg></div>
+        <h3>番号付き、またはシンプルな名前</h3>
+        <p><code>01_Duality_0001.mp3</code> でも <code>Duality.mp3</code> でも。あとから切り替えたり、古いファイルにジャケットを追加したりも、再ダウンロードなしでできます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+        <h3>曲リストエディター内蔵</h3>
+        <p>曲の追加・編集・並べ替え・削除をアプリの中で。表計算ソフトは不要で、設定も覚えています。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <h3>English、日本語、<span lang="my">မြန်မာ</span></h3>
+        <p>アプリは Windows の言語で起動し、「言語」メニューからいつでも切り替えられます。</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg></div>
+        <h3>アプリでもコマンドラインでも</h3>
+        <p>普段使いにはドラッグ＆ドロップ対応のシンプルな画面。スクリプトや上級者向けには、すべての機能を使えるコマンドラインツール。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <h2>使い方</h2>
+    <p class="sub">曲のリストから完成したライブラリまで、3 ステップ。</p>
+    <div class="steps">
+      <div class="card step">
+        <h3>曲リストを作る</h3>
+        <p><strong>「ファイル」→「プレイリスト・アルバムを取り込む」</strong>を使うか、内蔵エディターで曲を追加するか、Excel で CSV を作ります。曲名、フォルダー（アーティストなど）、YouTube Music のリンクの 3 列です。</p>
+<pre>name,category,link
+Duality,Slipknot,https://music.youtube.com/watch?v=B2lmOei7qfk
+Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
+      </div>
+      <div class="card step">
+        <h3>選んでダウンロード</h3>
+        <p>リストと保存先フォルダーを選ぶ（またはドロップする）だけ。MP3 か M4A、番号付け、ジャケットを選んで<strong>「ダウンロード」</strong>。失敗した曲があれば<strong>「失敗した曲を再試行」</strong>を押します。</p>
+      </div>
+      <div class="card step">
+        <h3>音楽を楽しむ</h3>
+        <p>曲はタグとジャケット付きで、カテゴリごとのフォルダーに届きます。スマホにコピーしたり、プレーヤーに取り込んだりしてください。</p>
+<pre class="tree">Music/
+└─ <b>Slipknot/</b>
+   ├─ 01_Duality_0001.mp3
+   └─ 02_Psychosocial_0002.mp3</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>ダウンロード</h2>
+    <p class="sub">Windows 10 / 11 は無料、macOS と Linux は pip で使えます。お好きな方法でどうぞ。 <a class="version" data-version-link href="https://github.com/PhyoeBlitz/music-downloader/releases/tag/v2.2.3">最新版: <b data-version>v2.2.3</b></a></p>
+    <div class="install">
+      <div class="card">
+        <h3>zip ファイル <span class="tag">おすすめ</span></h3>
+        <ol>
+          <li><a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest/download/MusicDownloader-windows.zip"><strong>MusicDownloader-windows.zip</strong></a>（<span data-version>v2.2.3</span>）をダウンロードします。</li>
+          <li>zip を右クリック →<strong>「プロパティ」</strong>→<strong>「許可する」</strong>にチェック → OK。「Windows によって PC が保護されました」の警告が出なくなります。</li>
+          <li>展開して、FFmpeg をインストールします（最初の 1 回だけ）:</li>
+        </ol>
+        <div class="cmd"><code>winget install Gyan.FFmpeg</code><button class="copy" type="button">コピー</button></div>
+        <ol start="4">
+          <li><code>MusicDownloaderGUI.exe</code> をダブルクリックします。</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>winget <span class="tag">審査待ち</span></h3>
+        <p style="color:var(--muted);margin:12px 0 0">コマンド 1 つでアプリと FFmpeg をインストールします。Microsoft の winget カタログで承認されると使えるようになります。</p>
+        <div class="cmd"><code>winget install PhyoeBlitz.MusicDownloader</code><button class="copy" type="button">コピー</button></div>
+        <p style="color:var(--muted);margin:14px 0 0">新しいターミナルを開いて、<code>music-downloader-gui</code>（アプリ）または <code>music-downloader</code>（コマンドライン）を実行します。</p>
+      </div>
+      <div class="card">
+        <h3>Scoop <span class="tag">警告なし</span></h3>
+        <p style="color:var(--muted);margin:12px 0 0">アプリと FFmpeg をインストールし、スタートメニューにショートカットを追加します。更新は <code>scoop update</code> で。</p>
+        <div class="cmd"><code>scoop bucket add music-downloader https://github.com/PhyoeBlitz/music-downloader</code><button class="copy" type="button">コピー</button></div>
+        <div class="cmd"><code>scoop install music-downloader</code><button class="copy" type="button">コピー</button></div>
+      </div>
+      <div class="card wide">
+        <h3>pip <span class="tag">Windows、macOS、Linux</span></h3>
+        <p style="color:var(--muted);margin:12px 0 0"><a href="https://www.python.org/downloads/">Python</a> 3.11 以降で、<a href="https://pypi.org/project/blitz-music-downloader/">PyPI</a> からインストールします。FFmpeg は別途インストールしてください（<code>winget install Gyan.FFmpeg</code>、<code>brew install ffmpeg</code>、<code>sudo apt install ffmpeg</code> など）。</p>
+        <div class="cmd"><code>pip install blitz-music-downloader</code><button class="copy" type="button">コピー</button></div>
+        <div class="cmd"><code>music-downloader-gui</code><button class="copy" type="button">コピー</button></div>
+      </div>
+    </div>
+    <p class="meta" style="margin-top:22px">任意: <a href="https://nodejs.org">Node.js</a> をインストールすると、YouTube からのダウンロードがより安定します。以前のバージョンは<a href="https://github.com/PhyoeBlitz/music-downloader/releases">リリースページ</a>にあります。</p>
+  </div>
+</section>
+
+<section id="cli" class="alt">
+  <div class="wrap cli-grid">
+    <div class="term" role="img" aria-label="コマンドラインの例">
+      <div class="term-bar"><i></i><i></i><i></i></div>
+<pre><span class="c"># .\downloads にダウンロード</span>
+<span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv
+
+<span class="c"># シンプルな名前、元の音質、保存先を指定</span>
+<span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv --out D:\Music --no-numbering --format m4a
+
+<span class="c"># 1 曲だけ、リストなしで</span>
+<span class="p">&gt;</span> MusicDownloader.exe --url "https://music.youtube.com/watch?v=..."
+
+<span class="c"># プレイリストやアルバムから曲リストを作る</span>
+<span class="p">&gt;</span> MusicDownloader.exe --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
+
+<span class="c"># 年齢制限のある曲: ブラウザーの YouTube サインインを使う</span>
+<span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv --cookies-from-browser firefox
+
+<span class="c"># 既存のファイルを再ダウンロードなしで直す</span>
+<span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv --rename plain --dry-run
+<span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv --add-artwork</pre>
+    </div>
+    <div>
+      <h2>ターミナル派の方へ</h2>
+      <p class="sub" style="margin-bottom:20px">同じ機能をコマンドラインから。<code>-h</code> ですべてのオプションを表示します。</p>
+      <table>
+        <tr><td><code>--out DIR</code></td><td>保存先フォルダー</td></tr>
+        <tr><td><code>--format mp3|m4a</code></td><td>MP3、または元の音質の M4A</td></tr>
+        <tr><td><code>--url URL</code></td><td>リンクから 1 曲ダウンロード（リスト不要）</td></tr>
+        <tr><td><code>--from-playlist URL</code></td><td>プレイリストやアルバムから曲リストを作る</td></tr>
+        <tr><td><code>--no-numbering</code></td><td><code>01_Song_0001.mp3</code> ではなく <code>Song.mp3</code></td></tr>
+        <tr><td><code>--no-artwork</code></td><td>ジャケットを埋め込まない</td></tr>
+        <tr><td><code>--quality KBPS</code></td><td>MP3 のビットレート（既定 192）</td></tr>
+        <tr><td><code>--rename plain|numbered</code></td><td>既存のファイル名を変更</td></tr>
+        <tr><td><code>--add-artwork</code></td><td>既存のファイルにジャケットを追加</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap faq">
+    <h2>よくある質問</h2>
+    <p class="sub">よくある質問と解決方法。</p>
+    <details>
+      <summary>「Windows によって PC が保護されました」と表示されます。</summary>
+      <p>このアプリはコード署名されていないため、新しくダウンロードするたびに Windows が警告します。<strong>「詳細情報」→「実行」</strong>をクリックしてください。警告を出さないようにするには、展開する<em>前に</em> zip のブロックを解除します。zip を右クリック →<strong>「プロパティ」</strong>→<strong>「許可する」</strong>にチェック、または PowerShell で <code>Unblock-File .\MusicDownloader-windows.zip</code> を実行します。ソースコードはすべて GitHub で公開されていて、各リリースは GitHub Actions でビルドされています。</p>
+    </details>
+    <details>
+      <summary>MP3 と M4A、どちらを選べばいいですか？</summary>
+      <p><strong>M4A</strong> は YouTube の元の音声を再エンコードせずに保存します。いちばん良い音質で、ファイルも小さくなります。Apple Music、iTunes、ほとんどのプレーヤーで再生できます。古いカーステレオや MP3 プレーヤーなど、どこでも再生できることを優先するなら <strong>MP3</strong> を選んでください。MP3 のビットレートを上げるとファイルは大きくなりますが、元の音声以上の音質にはなりません。</p>
+    </details>
+    <details>
+      <summary>ダウンロードに失敗した曲があります。</summary>
+      <p><strong>「失敗した曲を再試行」</strong>をクリックしてください（同じリストをもう一度実行しても同じです）。ダウンロード済みの曲はスキップされます。各曲の失敗理由は <code>failed.csv</code> と<strong>「ファイル」→「ログファイルを開く」</strong>で確認できます。「年齢制限あり: YouTube サインインを使う」「動画が削除された: リンクを差し替える」などのヒントも表示されます。</p>
+    </details>
+    <details>
+      <summary>「Could not find ffmpeg」と表示されます。</summary>
+      <p><code>winget install Gyan.FFmpeg</code> を実行してアプリを起動し直すか、<code>ffmpeg.exe</code> と <code>ffprobe.exe</code> を exe と同じフォルダーに置いてください。</p>
+    </details>
+    <details>
+      <summary>iPhone の Apple Music でもジャケットは表示されますか？</summary>
+      <p>はい。ジャケットは Apple Music や iTunes が読める形式で埋め込まれます。以前にジャケットなしでダウンロードした曲は、<strong>「ダウンロード済みファイル」→「アルバムアートを追加」</strong>（または <code>--add-artwork</code>）を使ってから、もう一度取り込んでください。</p>
+    </details>
+    <details>
+      <summary>「Sign in to confirm you're not a bot」や「confirm your age」と表示されます。</summary>
+      <p>bot の確認が出た場合は、しばらく待ってから同時ダウンロード数を減らしてください。年齢制限のある曲は、ブラウザーで YouTube にサインインし、<strong>「YouTube ログイン」</strong>でそのブラウザーを選んでください（または <code>--cookies-from-browser firefox</code>）。</p>
+    </details>
+    <details>
+      <summary>急にダウンロードできなくなりました。</summary>
+      <p>YouTube はよく仕様が変わります。yt-dlp が更新されるたびに、新しい yt-dlp を入れたリリースが自動で公開され、アプリが知らせてくれます。お知らせをクリックすると、自動で更新して再起動します。または<a href="https://github.com/PhyoeBlitz/music-downloader/releases/latest">最新リリース</a>を入手するか、<code>scoop update music-downloader</code> / <code>winget upgrade PhyoeBlitz.MusicDownloader</code> / <code>pip install --upgrade blitz-music-downloader</code> を実行してください。</p>
+    </details>
+    <details>
+      <summary>データを収集しますか？</summary>
+      <p>いいえ。プレイリストの読み込みと、選んだ曲のダウンロードのために YouTube / YouTube Music に接続するだけです。YouTube のサインインを使う場合も、Cookie は YouTube にだけ送られます。起動時に GitHub へ最新のバージョン番号を問い合わせますが、<strong>「ヘルプ」</strong>メニューでオフにできます。</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>© 2026 <a href="https://github.com/PhyoeBlitz">PhyoeBlitz</a> · <a href="https://github.com/PhyoeBlitz/music-downloader/blob/main/LICENSE">MIT ライセンス</a> · <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> と <a href="https://ffmpeg.org">FFmpeg</a> を使用</p>
+    <p>YouTube および Google とは関係ありません。ダウンロードする権利のあるコンテンツだけをダウンロードしてください。このツールの使い方については、利用者が責任を負います。</p>
+  </div>
+</footer>
+
+<script>
+  // リリース時に version.json が更新されます。上の HTML の番号は読み込めなかったときの予備です。
+  fetch("../version.json", { cache: "no-cache" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (v) {
+      if (!v || !/^\d+(\.\d+)*$/.test(v.version)) return;
+      document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = "v" + v.version; });
+      document.querySelectorAll("[data-version-link]").forEach(function (el) {
+        if (/^https:\/\/github\.com\//.test(v.url)) el.href = v.url;
+      });
+      var d = v.date && new Date(v.date + "T00:00:00");
+      document.querySelectorAll("[data-version-date]").forEach(function (el) {
+        el.textContent = d && !isNaN(d) ? "· " + d.toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" }) : "";
+      });
+    })
+    .catch(function () {});
+
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = btn.previousElementSibling.textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = "コピーしました";
+        btn.classList.add("done");
+        setTimeout(function () { btn.textContent = "コピー"; btn.classList.remove("done"); }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

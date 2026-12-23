@@ -143,6 +143,18 @@ def build_args(v: dict, mode: str) -> list:
     return args
 
 
+def song_args(urls, folder: str, v: dict) -> list:
+    """Arguments to download songs straight from their links (the Song link box)."""
+    args = ["--url", *urls, "--out", v["out"], "--format", v["format"]]
+    if v["format"] == "mp3":
+        args += ["--quality", v["quality"]]
+    if folder:
+        args += ["--category", folder]
+    if not v["artwork"]:
+        args.append("--no-artwork")
+    return args + cookie_args(v)
+
+
 def cookie_args(v: dict) -> list:
     if v["cookie_mode"] == "browser":
         return ["--cookies-from-browser", v["browser"]]
@@ -192,7 +204,7 @@ class App(BaseTk):
         super().__init__()
         self.title(APP_TITLE)
         self._set_icon()
-        self.minsize(880, 680)
+        self.minsize(880, 740)
         self.settings = load_settings()
         self.t = Translator(self.settings["language"] or detect_language())
         self.geometry(self.settings["geometry"] or "980x780")
@@ -224,6 +236,7 @@ class App(BaseTk):
         self.check_updates_var = tk.BooleanVar(value=s["check_updates"])
         self.lang_var = tk.StringVar(value=self.t.lang)
         self.status_var = tk.StringVar()
+        self.song_var = tk.StringVar()
 
         self._apply_fonts()
         self._build()
@@ -281,8 +294,16 @@ class App(BaseTk):
         ttk.Entry(root, textvariable=self.out_var).grid(row=1, column=1, sticky="ew", **pad)
         ttk.Button(root, text=t("browse"), command=self._pick_out).grid(row=1, column=2, sticky="w", **pad)
 
+        # One song straight from its link, without a song list.
+        ttk.Label(root, text=t("song_label")).grid(row=2, column=0, sticky="w", **pad)
+        song_entry = ttk.Entry(root, textvariable=self.song_var)
+        song_entry.grid(row=2, column=1, sticky="ew", **pad)
+        song_entry.bind("<Return>", lambda e: self._start_song())
+        self.song_btn = ttk.Button(root, text=t("song_button"), command=self._start_song)
+        self.song_btn.grid(row=2, column=2, sticky="w", **pad)
+
         opts = ttk.LabelFrame(root, text=t("options"), padding=8)
-        opts.grid(row=2, column=0, columnspan=3, sticky="ew", **pad)
+        opts.grid(row=3, column=0, columnspan=3, sticky="ew", **pad)
         # Two equal columns for the checkboxes; the format and workers rows get
         # their own frames so long translations don't squeeze each other.
         opts.columnconfigure((0, 1), weight=1, uniform="opts")
@@ -309,7 +330,7 @@ class App(BaseTk):
                     state="readonly").pack(side="left", padx=(6, 0))
 
         ck = ttk.LabelFrame(root, text=t("signin"), padding=8)
-        ck.grid(row=3, column=0, columnspan=3, sticky="ew", **pad)
+        ck.grid(row=4, column=0, columnspan=3, sticky="ew", **pad)
         ck.columnconfigure(4, weight=1)
         for col, (label, value) in enumerate([(t("none"), "none"), (t("from_browser"), "browser")]):
             ttk.Radiobutton(ck, text=label, value=value, variable=self.cookie_mode_var,
@@ -325,7 +346,7 @@ class App(BaseTk):
         self.cookie_btn.grid(row=1, column=5, padx=(8, 0), pady=(4, 0))
 
         btns = ttk.Frame(root)
-        btns.grid(row=4, column=0, columnspan=3, sticky="ew", **pad)
+        btns.grid(row=5, column=0, columnspan=3, sticky="ew", **pad)
         self.download_btn = ttk.Button(btns, text=t("download"), command=lambda: self._start("download"))
         self.download_btn.pack(side="left")
         self.stop_btn = ttk.Button(btns, text=t("stop"), command=self._stop, state="disabled")
@@ -343,13 +364,13 @@ class App(BaseTk):
         self.tools_btn.pack(side="right", padx=6)
 
         self.progress = ttk.Progressbar(root, mode="determinate")
-        self.progress.grid(row=5, column=0, columnspan=3, sticky="ew", **pad)
+        self.progress.grid(row=6, column=0, columnspan=3, sticky="ew", **pad)
         ttk.Label(root, textvariable=self.status_var, foreground="#555").grid(
-            row=6, column=0, columnspan=3, sticky="w", padx=8)
+            row=7, column=0, columnspan=3, sticky="w", padx=8)
 
         logf = ttk.Frame(root)
-        logf.grid(row=7, column=0, columnspan=3, sticky="nsew", **pad)
-        root.rowconfigure(7, weight=1)
+        logf.grid(row=8, column=0, columnspan=3, sticky="nsew", **pad)
+        root.rowconfigure(8, weight=1)
         self.log = tk.Text(logf, wrap="word", height=10, state="disabled",
                            font=("Consolas", 9), background="#fbfbfb")
         sb = ttk.Scrollbar(logf, command=self.log.yview)
@@ -363,7 +384,7 @@ class App(BaseTk):
             self._insert(text, tag)
 
         self.update_label = tk.Label(root, text="", fg="#0a58ca", cursor="hand2")
-        self.update_label.grid(row=8, column=0, columnspan=3, sticky="w", padx=8)
+        self.update_label.grid(row=9, column=0, columnspan=3, sticky="w", padx=8)
         self.update_label.bind("<Button-1>", lambda e: self._update_now())
         if self.update_url:
             self.update_label.configure(text=t("update_available", v=self.update_version))
@@ -516,6 +537,29 @@ class App(BaseTk):
         self._save()
         self.run_job(build_args(v, mode), f"=== {mode.replace('-', ' ').title()} ===")
 
+    def _start_song(self):
+        """Download the song(s) in the Song link box into the output folder, no song list needed."""
+        t = self.t
+        if self._busy():
+            return
+        v = self._values()
+        urls = parse_urls(self.song_var.get())
+        if not urls:
+            messagebox.showwarning(APP_TITLE, t("song_need_url"))
+            return
+        bad = [u for u in urls if not (dm.is_youtube_url(u) and dm.video_id(u))]
+        if bad:
+            messagebox.showwarning(APP_TITLE, t("song_bad_url", url=bad[0]))
+            return
+        if not v["out"]:
+            messagebox.showwarning(APP_TITLE, t("choose_out"))
+            return
+        if v["cookie_mode"] == "file" and not Path(v["cookie_file"]).exists():
+            messagebox.showwarning(APP_TITLE, t("cookies_missing"))
+            return
+        self._save()
+        self.run_job(song_args(urls, "", v), f"=== {t('song_title')} ===")
+
     def run_job(self, argv, title, after=None):
         """Run download_music.main(argv) in a background thread."""
         if self.updating:  # the app is about to restart into the new version
@@ -552,6 +596,8 @@ class App(BaseTk):
         self.download_btn.configure(state="disabled" if running else "normal")
         self.retry_btn.configure(state="disabled" if running else "normal")
         self.tools_btn.configure(state="disabled" if running else "normal")
+        self.song_btn.configure(state="disabled" if running else "normal")
+        self.song_btn.configure(state="disabled" if running else "normal")
         self.stop_btn.configure(state="normal" if running else "disabled")
         if running:
             self.status_var.set(self.t("working"))
