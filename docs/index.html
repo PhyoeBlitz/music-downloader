@@ -341,7 +341,7 @@
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></div>
         <h3>Import playlists and albums</h3>
-        <p>Paste a playlist, album or artist page link and get a ready song list, with clean titles like “Unsainted”, not “Slipknot - Unsainted [OFFICIAL VIDEO]”.</p>
+        <p>Paste a playlist, album or artist page link and get a ready song list, with clean titles like “Unsainted”, not “Slipknot - Unsainted [OFFICIAL VIDEO]”. Or download a single song from its link.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
@@ -455,6 +455,9 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
 <span class="c"># plain names, original quality, custom folder</span>
 <span class="p">&gt;</span> MusicDownloader.exe --csv songs.csv --out D:\Music --no-numbering --format m4a
 
+<span class="c"># just one song, no list</span>
+<span class="p">&gt;</span> MusicDownloader.exe --url "https://music.youtube.com/watch?v=..."
+
 <span class="c"># make a song list from a playlist or album</span>
 <span class="p">&gt;</span> MusicDownloader.exe --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
 
@@ -471,6 +474,7 @@ Psychosocial,Slipknot,https://music.youtube.com/watch?v=-XlW-cyAdiw</pre>
       <table>
         <tr><td><code>--out DIR</code></td><td>Output folder</td></tr>
         <tr><td><code>--format mp3|m4a</code></td><td>MP3, or M4A in original quality</td></tr>
+        <tr><td><code>--url URL</code></td><td>Download one song from its link, no list</td></tr>
         <tr><td><code>--from-playlist URL</code></td><td>Make a song list from a playlist or album</td></tr>
         <tr><td><code>--no-numbering</code></td><td><code>Song.mp3</code> instead of <code>01_Song_0001.mp3</code></td></tr>
         <tr><td><code>--no-artwork</code></td><td>Don't embed album covers</td></tr>

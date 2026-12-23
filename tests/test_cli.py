@@ -83,3 +83,37 @@ def test_youtube_tags_option(tmp_path, write_csv, monkeypatch):
     monkeypatch.setattr(dm, "tool_path", lambda name: "ffmpeg")
     dm.main(["--csv", str(csv_path), "--out", str(tmp_path), "--js-runtime", "none", "--youtube-tags", "--no-log"])
     assert seen == [{}]
+
+
+@pytest.mark.parametrize("argv", [
+    ["--url", GOOD, "--csv", "x.csv"],
+    ["--url", GOOD, "--add-artwork"],
+    ["--url", "https://example.com/watch?v=B2lmOei7qfk"],
+    ["--url", "https://music.youtube.com/playlist?list=OLAK5uy_abc"],
+])
+def test_url_mode_rejects(argv):
+    assert run(*argv) == 2
+
+
+def test_url_mode_downloads_without_a_csv(tmp_path, monkeypatch, capsys):
+    """--url: one song straight from its link, named after the song, failed.csv left alone."""
+    calls = []
+
+    def fake_download(url, out_dir, *args, **kwargs):
+        calls.append((url, out_dir, args, kwargs))
+        return "downloaded"
+
+    monkeypatch.setattr(dm, "download_song", fake_download)
+    monkeypatch.setattr(dm, "tool_path", lambda name: "ffmpeg")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / dm.FAILED_NAME).write_text("name,category,link,error\nx,y,z,e\n", encoding="utf-8")
+    dm.main(["--url", GOOD, "--out", str(out), "--category", "Slipknot", "--js-runtime", "none", "--no-log"])
+
+    [(url, out_dir, args, kwargs)] = calls
+    assert url == GOOD and out_dir == out / "Slipknot"
+    song_name, numbering, tags = args[2], args[6], args[-1]
+    assert song_name is None and numbering is False and tags == {}
+    assert kwargs == {"title_only": True}
+    assert dm.count_failed(out) == 1  # the song list's failed.csv is untouched
+    assert f"[1/1] [Slipknot] (video title) <- {GOOD}" in capsys.readouterr().out

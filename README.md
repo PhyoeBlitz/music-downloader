@@ -16,6 +16,7 @@ Website: <https://phyoeblitz.github.io/music-downloader/>
 ## Features
 
 - **Song lists** (CSV: `name,category,link`), so each category, e.g. the artist, gets its own folder
+- **Download a single song** straight from its link, no list needed
 - **Import a playlist, album or an artist's releases page** into a song list, with clean titles
 - **Album covers embedded**, so artwork shows up in Apple Music / iTunes, Windows Media Player and other players
 - **MP3, or M4A in original quality** (YouTube's own audio, no re-encoding)
@@ -102,7 +103,9 @@ You don't have to write the list by hand: use **File → Import playlist or albu
 2. Pick options: MP3 or M4A, numbered names, album covers, tags, parallel downloads.
 3. Click **Download**. Click **Stop** to stop; finished songs are kept and the rest continue next time.
 4. If some songs fail, click **Retry failed**. The log (**File → Open log file**) shows why.
-5. **Existing files** menu: add album covers to songs already downloaded, or rename them between
+5. Just one song? Click **Download a song…**, paste its link, and it's saved as `Song.mp3` in your
+   folder (or a folder inside it), with the options above.
+6. **Existing files** menu: add album covers to songs already downloaded, or rename them between
    numbered and plain names.
 
 Change the language in the **Language** menu. Settings are saved in
@@ -115,6 +118,7 @@ MusicDownloader.exe --csv songs.csv                                  # download 
 MusicDownloader.exe --csv songs.csv --out D:\Music --no-numbering    # plain names: Song.mp3
 MusicDownloader.exe --csv songs.csv --format m4a                     # original quality
 MusicDownloader.exe --csv songs.csv --cookies-from-browser firefox   # age-restricted songs
+MusicDownloader.exe --url "https://music.youtube.com/watch?v=..."   # one song, no list
 MusicDownloader.exe --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
 MusicDownloader.exe --csv songs.csv --rename plain --dry-run         # preview a rename
 MusicDownloader.exe --csv songs.csv --add-artwork                    # add covers, no re-download
@@ -123,7 +127,8 @@ MusicDownloader.exe -h                                               # all optio
 
 | Option | Description |
 |---|---|
-| `--csv FILE` | Song list (required). With `--from-playlist`: the list to create or add to |
+| `--csv FILE` | Song list (required unless `--url`). With `--from-playlist`: the list to create or add to |
+| `--url URL…` | Download these songs without a list, named after the song (`Duality.mp3`) |
 | `--out DIR` | Output folder (default `downloads`) |
 | `--format mp3\|m4a` | `mp3` (default) or `m4a`: YouTube's original audio, no re-encoding |
 | `--quality KBPS` | MP3 bitrate (default 192) |
@@ -136,7 +141,7 @@ MusicDownloader.exe -h                                               # all optio
 | `--cookies FILE` | Use an exported `cookies.txt` |
 | `--log FILE` / `--no-log` | Log file (default `<out>\music-downloader.log`) / no log |
 | `--from-playlist URL…` | Make or extend `--csv` from playlists, albums or an artist's releases page |
-| `--category NAME` | With `--from-playlist`: one folder for everything instead of one per artist |
+| `--category NAME` | With `--from-playlist`: one folder for everything instead of one per artist. With `--url`: the folder inside `--out` |
 | `--rename plain\|numbered` | Rename existing files instead of downloading |
 | `--dry-run` | With `--rename`: only show what would change |
 | `--add-artwork` | Embed covers into existing files instead of downloading |

@@ -3,6 +3,15 @@
 All notable changes to Music Downloader. Versions follow [Semantic Versioning](https://semver.org).
 Patch releases that only update yt-dlp are published automatically.
 
+## [Unreleased]
+
+### Added
+
+- **Download a single song from its link**, no song list needed: the **Download a song…** button
+  (or **File → Download a song…**) in the app, or `--url URL…` on the command line. The file is
+  named after the song (`Duality.mp3`), saved in the output folder or a folder inside it, with the
+  cover and tags as usual. It doesn't change `failed.csv` of your song list.
+
 ## [2.2.3] - 2026-12-21
 
 ### Security

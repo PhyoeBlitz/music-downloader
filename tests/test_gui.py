@@ -40,6 +40,17 @@ def test_built_args_are_accepted_by_the_cli():
     for mode in ("download", "artwork", "rename-plain", "rename-numbered"):
         parser.parse_args(gui.build_args(dict(BASE, format="m4a", artist_tag=True), mode))
     parser.parse_args(gui.import_args(["https://a", "https://b"], "x.csv", "Mix", BASE))
+    parser.parse_args(gui.song_args(["https://youtu.be/B2lmOei7qfk"], "Mix", BASE))
+
+
+def test_song_args():
+    url = "https://music.youtube.com/watch?v=B2lmOei7qfk"
+    assert gui.song_args([url], "", BASE) == ["--url", url, "--out", "D:/Music", "--format", "mp3",
+                                              "--quality", "192"]
+    v = dict(BASE, format="m4a", artwork=False, cookie_mode="browser")
+    assert gui.song_args([url], "Mix", v) == ["--url", url, "--out", "D:/Music", "--format", "m4a",
+                                              "--category", "Mix", "--no-artwork",
+                                              "--cookies-from-browser", "firefox"]
 
 
 def test_import_args_and_url_parsing():

@@ -143,6 +143,18 @@ def build_args(v: dict, mode: str) -> list:
     return args
 
 
+def song_args(urls, folder: str, v: dict) -> list:
+    """Arguments to download songs straight from their links (File > Download a song)."""
+    args = ["--url", *urls, "--out", v["out"], "--format", v["format"]]
+    if v["format"] == "mp3":
+        args += ["--quality", v["quality"]]
+    if folder:
+        args += ["--category", folder]
+    if not v["artwork"]:
+        args.append("--no-artwork")
+    return args + cookie_args(v)
+
+
 def cookie_args(v: dict) -> list:
     if v["cookie_mode"] == "browser":
         return ["--cookies-from-browser", v["browser"]]
@@ -332,6 +344,8 @@ class App(BaseTk):
         self.stop_btn.pack(side="left", padx=6)
         self.retry_btn = ttk.Button(btns, text=t("retry", n=0), command=lambda: self._start("download"))
         self.retry_btn.pack(side="left")
+        self.song_btn = ttk.Button(btns, text=t("song_menu"), command=self._song_dialog)
+        self.song_btn.pack(side="left", padx=6)
         ttk.Button(btns, text=t("open_folder"), command=self._open_out).pack(side="right")
         self.tools_btn = ttk.Menubutton(btns, text=t("existing"))
         menu = tk.Menu(self.tools_btn, tearoff=False)
@@ -378,6 +392,7 @@ class App(BaseTk):
         t = self.t
         bar = tk.Menu(self)
         m = tk.Menu(bar, tearoff=False)
+        m.add_command(label=t("song_menu"), command=self._song_dialog)
         m.add_command(label=t("import_playlist"), command=self._import_dialog)
         m.add_command(label=t("new_list"), command=lambda: SongListEditor(self, None))
         m.add_command(label=t("edit_list"), command=self._edit_list)
@@ -454,7 +469,7 @@ class App(BaseTk):
             n = 0
         self.retry_btn.configure(text=self.t("retry", n=n))
         if n:
-            self.retry_btn.pack(side="left")
+            self.retry_btn.pack(side="left", before=self.song_btn)
         else:
             self.retry_btn.pack_forget()
         return n
@@ -552,6 +567,7 @@ class App(BaseTk):
         self.download_btn.configure(state="disabled" if running else "normal")
         self.retry_btn.configure(state="disabled" if running else "normal")
         self.tools_btn.configure(state="disabled" if running else "normal")
+        self.song_btn.configure(state="disabled" if running else "normal")
         self.stop_btn.configure(state="normal" if running else "disabled")
         if running:
             self.status_var.set(self.t("working"))
@@ -597,6 +613,10 @@ class App(BaseTk):
         AboutDialog(self)
 
     # ---------- import ----------
+    def _song_dialog(self):
+        if not self._busy():
+            SongDialog(self)
+
     def _import_dialog(self):
         if not self._busy():
             ImportDialog(self)
@@ -707,6 +727,66 @@ class AboutDialog(tk.Toplevel):
         self.bind("<Return>", lambda e: self.destroy())
         ok.focus_set()
         self.grab_set()
+
+
+class SongDialog(tk.Toplevel):
+    """File > Download a song: download songs from their links, no song list needed.
+    Uses the main window's folder, format, cover and sign-in settings."""
+
+    def __init__(self, app: App):
+        super().__init__(app)
+        self.app = app
+        t = app.t
+        self.title(t("song_title"))
+        self.transient(app)
+        self.resizable(True, False)
+        self.minsize(520, 0)
+        f = ttk.Frame(self, padding=12)
+        f.pack(fill="both", expand=True)
+        f.columnconfigure(0, weight=1)
+
+        ttk.Label(f, text=t("song_url")).grid(row=0, column=0, sticky="w")
+        self.urls = tk.Text(f, height=3, width=64, wrap="word", font=("Consolas", 9))
+        self.urls.grid(row=1, column=0, sticky="ew", pady=(4, 10))
+        try:
+            clip = [u for u in parse_urls(app.clipboard_get()) if dm.video_id(u)]
+            if clip:
+                self.urls.insert("1.0", "\n".join(clip))
+        except tk.TclError:
+            pass
+
+        ttk.Label(f, text=t("song_folder", out=app.out_var.get().strip())).grid(row=2, column=0, sticky="w")
+        self.folder = tk.StringVar()
+        ttk.Entry(f, textvariable=self.folder).grid(row=3, column=0, sticky="ew", pady=(4, 0))
+
+        btns = ttk.Frame(f)
+        btns.grid(row=4, column=0, sticky="e", pady=(14, 0))
+        ttk.Button(btns, text=t("song_button"), command=self._go).pack(side="left")
+        ttk.Button(btns, text=t("cancel"), command=self.destroy).pack(side="left", padx=(8, 0))
+        self.bind("<Escape>", lambda e: self.destroy())
+        self.urls.focus_set()
+        self.grab_set()
+
+    def _go(self):
+        app, t = self.app, self.app.t
+        v = app._values()
+        urls = parse_urls(self.urls.get("1.0", "end"))
+        if not urls:
+            messagebox.showwarning(APP_TITLE, t("song_need_url"), parent=self)
+            return
+        bad = [u for u in urls if not (dm.is_youtube_url(u) and dm.video_id(u))]
+        if bad:
+            messagebox.showwarning(APP_TITLE, t("song_bad_url", url=bad[0]), parent=self)
+            return
+        if not v["out"]:
+            messagebox.showwarning(APP_TITLE, t("choose_out"), parent=self)
+            return
+        if v["cookie_mode"] == "file" and not Path(v["cookie_file"]).exists():
+            messagebox.showwarning(APP_TITLE, t("cookies_missing"), parent=self)
+            return
+        self.destroy()
+        app._save()
+        app.run_job(song_args(urls, self.folder.get().strip(), v), f"=== {t('song_title')} ===")
 
 
 class ImportDialog(tk.Toplevel):

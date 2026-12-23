@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Download songs from YouTube / YouTube Music into per-category folders, as MP3
-or M4A with album covers, from a CSV list:
+or M4A with album covers, from a CSV list (or straight from a song link with
+--url):
 
     name,category,link
     Song Title,Chill,https://music.youtube.com/watch?v=xxxx
@@ -433,8 +434,9 @@ def archive_contains(archive_path: Path, url: str) -> bool:
 def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: str = "192",
                   song_name: str = None, js_runtimes: dict = None, lock: threading.Lock = None,
                   global_code: str = None, numbering: bool = True, cookie_opts: dict = None,
-                  artwork: bool = True, tags: dict = None) -> str:
-    """Download one song. Returns 'downloaded', or 'skipped' if it was already done."""
+                  artwork: bool = True, tags: dict = None, title_only: bool = False) -> str:
+    """Download one song. Returns 'downloaded', or 'skipped' if it was already done.
+    title_only: name the file after the song alone ("Duality.mp3"), for songs given by link."""
     if not is_youtube_url(url):
         raise ValueError(f"not a YouTube or YouTube Music link: {url}")
     # Absolute, so the template never starts with text from the CSV (yt-dlp expands a leading "~").
@@ -454,6 +456,9 @@ def download_song(url: str, out_dir: Path, audio_format: str = "mp3", quality: s
     folder = _template_literal(str(out_dir) + os.sep)
     if song_name:
         outtmpl = folder + _template_literal(song_name) + ".%(ext)s"
+    elif title_only:
+        # YouTube Music's song name ("Duality"), else the video title.
+        outtmpl = folder + "%(track,title)s.%(ext)s"
     elif numbering:
         outtmpl = folder + f"%(title)s [%(id)s]_{_template_literal(global_code or '')}.%(ext)s"
     else:
@@ -889,6 +894,10 @@ Examples:
   %(prog)s --csv metal.csv --cookies-from-browser firefox
   %(prog)s --csv metal.csv --artist-from-category  category = artist tag
 
+Download songs straight from their links (no CSV):
+  %(prog)s --url "https://music.youtube.com/watch?v=..."
+  %(prog)s --url URL1 URL2 --out D:\\Music --category Slipknot
+
 Make a song list from a playlist, an album or an artist's releases page:
   %(prog)s --from-playlist "https://music.youtube.com/playlist?list=..." --csv new.csv
   %(prog)s --from-playlist URL1 URL2 --csv new.csv --category "Road trip"
@@ -917,6 +926,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--csv", type=Path,
                         help="The song list (columns: name, category, link). With --from-playlist: "
                              "the CSV to create or add to.")
+    parser.add_argument("--url", nargs="+", metavar="URL",
+                        help="Download these songs (YouTube / YouTube Music song links) without a "
+                             "CSV. Saved as 'Song Title.mp3' in --out (or --out/--category).")
     parser.add_argument("--out", default=Path("downloads"), type=Path,
                         help="Base output directory (default: downloads)")
     parser.add_argument("--format", default="mp3", choices=FORMATS,
@@ -960,7 +972,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "the CSV are skipped.")
     modes.add_argument("--category", metavar="NAME",
                        help="With --from-playlist: put every song in this folder instead of one "
-                            "folder per artist.")
+                            "folder per artist. With --url: the folder inside --out to save to.")
     modes.add_argument("--rename", choices=["plain", "numbered"],
                        help="Rename files already in --out: 'plain' turns 01_Song_0001.mp3 into "
                             "Song.mp3, 'numbered' does the reverse. Use the same CSV (same row "
@@ -1003,14 +1015,24 @@ def main(argv=None):
             print(f"You have the latest version ({__version__}).")
         return
 
-    if not args.csv:
-        parser.error("--csv is required")
+    if args.url:
+        if args.csv or args.rename or args.add_artwork or args.from_playlist:
+            parser.error("--url downloads songs without a CSV: don't combine it with --csv, "
+                         "--rename, --add-artwork or --from-playlist")
+        for url in args.url:
+            if not is_youtube_url(url):
+                parser.error(f"not a YouTube or YouTube Music link: {url}")
+            if not video_id(url):
+                parser.error(f"not a song link: {url}\n"
+                             "For a playlist or album, make a song list with --from-playlist.")
+    elif not args.csv:
+        parser.error("--csv (or --url) is required")
     if args.dry_run and not args.rename:
         parser.error("--dry-run only works together with --rename")
     if sum(bool(x) for x in (args.rename, args.add_artwork, args.from_playlist)) > 1:
         parser.error("use --rename, --add-artwork and --from-playlist in separate runs")
-    if args.category and not args.from_playlist:
-        parser.error("--category only works together with --from-playlist")
+    if args.category and not (args.from_playlist or args.url):
+        parser.error("--category only works together with --from-playlist or --url")
     if args.workers < 1:
         parser.error("--workers must be at least 1")
 
@@ -1020,7 +1042,7 @@ def main(argv=None):
         import_playlists(args.from_playlist, args.csv, args.category, cookie_opts)
         return
 
-    if not args.csv.exists():
+    if args.csv and not args.csv.exists():
         sys.exit(f"CSV file not found: {args.csv}")
 
     if not args.rename:
@@ -1037,7 +1059,7 @@ def main(argv=None):
 
     log_path = None if args.no_log else (args.log or args.out / LOG_NAME)
     mode = "rename" if args.rename else "add-artwork" if args.add_artwork else "download"
-    with log_to_file(log_path, f"{mode}  {args.csv}"):
+    with log_to_file(log_path, f"{mode}  {args.csv or ' '.join(args.url)}"):
         if args.rename:
             rename_files(args.csv, args.out, args.rename == "numbered", args.format, args.dry_run)
         elif args.add_artwork:
@@ -1046,9 +1068,19 @@ def main(argv=None):
             run_downloads(args, cookie_opts)
 
 
+def url_rows(urls, category: Optional[str] = None):
+    """Rows for songs given by link (--url): no CSV name, numbering or search code."""
+    folder = sanitize_folder_name(category) if category else ""
+    return [Row(folder, url, None, "", None, i) for i, url in enumerate(urls, 1)]
+
+
 def run_downloads(args, cookie_opts: dict):
     js_runtimes = resolve_js_runtime(args.js_runtime)
-    rows = list(read_csv_rows(args.csv, numbering=not args.no_numbering))
+    single = bool(args.url)
+    if single:
+        rows = url_rows(args.url, args.category)
+    else:
+        rows = list(read_csv_rows(args.csv, numbering=not args.no_numbering))
     if not rows:
         sys.exit("No links found in the CSV.")
 
@@ -1059,8 +1091,9 @@ def run_downloads(args, cookie_opts: dict):
         by_category.setdefault(row.category, []).append(row)
     rows = [row for group in zip_longest(*by_category.values()) for row in group if row is not None]
 
-    print(f"Found {len(rows)} link(s) across {len(by_category)} categor(y/ies), "
-          f"using {args.workers} parallel worker(s).\n")
+    if not single:
+        print(f"Found {len(rows)} link(s) across {len(by_category)} categor(y/ies), "
+              f"using {args.workers} parallel worker(s).\n")
 
     # One lock per category: songs in a category share .downloaded.txt.
     locks = {category: threading.Lock() for category in by_category}
@@ -1080,10 +1113,11 @@ def run_downloads(args, cookie_opts: dict):
                 js_runtimes,
                 locks[row.category],
                 row.code,
-                not args.no_numbering,
+                not args.no_numbering and not single,
                 cookie_opts,
                 not args.no_artwork,
-                song_tags(row, not args.youtube_tags, args.artist_from_category),
+                song_tags(row, not args.youtube_tags and not single, args.artist_from_category),
+                **({"title_only": True} if single else {}),
             ): row
             for row in rows
         }
@@ -1097,7 +1131,8 @@ def run_downloads(args, cookie_opts: dict):
                 # Stop requested from outside (the GUI's Stop button): cancel
                 # queued songs; running ones abort via the progress hook.
                 executor.shutdown(wait=False, cancel_futures=True)
-                write_failed_report(args.out, failures)
+                if not single:
+                    write_failed_report(args.out, failures)
                 print("\nStopped. Finished songs are kept; unfinished ones will be retried next run.")
                 return
             done, pending = concurrent.futures.wait(
@@ -1107,7 +1142,8 @@ def run_downloads(args, cookie_opts: dict):
                 i += 1
                 row = future_to_row[future]
                 label = row.final_name or "(video title)"
-                prefix = f"[{i}/{len(rows)}] [{row.category}] [{row.code}] {label}"
+                prefix = " ".join([f"[{i}/{len(rows)}]"] + [f"[{x}]" for x in (row.category, row.code) if x]
+                                  + [label])
                 try:
                     result = future.result()
                 except Cancelled:
@@ -1127,7 +1163,8 @@ def run_downloads(args, cookie_opts: dict):
     except KeyboardInterrupt:
         STOP.set()
         executor.shutdown(wait=False, cancel_futures=True)
-        write_failed_report(args.out, failures)
+        if not single:
+            write_failed_report(args.out, failures)
         print("\nCtrl+C pressed - stopping. Finished songs are kept; unfinished ones "
               "will be retried on the next run.")
         try:
@@ -1140,7 +1177,7 @@ def run_downloads(args, cookie_opts: dict):
         os._exit(130)
 
     executor.shutdown(wait=True)
-    report = write_failed_report(args.out, failures)
+    report = None if single else write_failed_report(args.out, failures)
     print(f"\nDone. Downloaded: {downloaded}. Already downloaded: {skipped}. Failed: {len(failures)}.")
     if report:
         print(f"Failed songs are listed in {report}.\n"
