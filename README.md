@@ -9,7 +9,10 @@ Download songs from YouTube / YouTube Music as MP3 or M4A files **with album cov
 one folder per artist (or any category you like), from a simple song list. Import a whole playlist
 or album in one step. Comes with a Windows app (English, 日本語, မြန်မာ) and a command-line tool;
 with `pip install blitz-music-downloader` it also runs on macOS and Linux.
-Website: <https://phyoeblitz.github.io/music-downloader/>
+Website: <https://phyoeblitz.github.io/music-downloader/> ([日本語](https://phyoeblitz.github.io/music-downloader/ja/)) ·
+Guides and FAQ: [Wiki](https://github.com/PhyoeBlitz/music-downloader/wiki)
+
+If it saves you time, a ⭐ on GitHub helps other people find it.
 
 ![Music Downloader downloading songs](https://raw.githubusercontent.com/PhyoeBlitz/music-downloader/main/docs/demo.gif)
 
@@ -188,6 +191,8 @@ for a new yt-dlp and, if there is one, publishes a patch release automatically.
 | Downloads suddenly fail | Get the latest release (the app tells you when there is one) |
 
 More details are in `music-downloader.log` in the output folder.
+
+More fixes are in the [Troubleshooting](https://github.com/PhyoeBlitz/music-downloader/wiki/Troubleshooting) and [FAQ](https://github.com/PhyoeBlitz/music-downloader/wiki/FAQ) wiki pages.
 
 ## Privacy
 
